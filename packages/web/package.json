@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test lib/doc-chat/*.test.ts",
+    "eval:doc-chat": "tsx scripts/doc-chat-eval.ts",
     "db:start": "cd ../.. && docker-compose up -d",
     "db:stop": "cd ../.. && docker-compose down",
     "db:reset": "cd ../.. && docker-compose down -v && docker-compose up -d",
