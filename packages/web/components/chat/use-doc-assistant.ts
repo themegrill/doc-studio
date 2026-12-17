@@ -2,6 +2,7 @@
 
 import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadChat, saveChat, type ChatEntry } from "@/lib/doc-chat/chat-store";
 import { sendDocChat } from "@/lib/doc-chat/client";
 import { DOC_CHAT_LIMITS, type DocChatEvent, type DocChatNote } from "@/lib/doc-chat/contract";
 import { applyEditorOps } from "@/lib/doc-chat/editor-ops";
@@ -9,28 +10,7 @@ import { applyEditorOps } from "@/lib/doc-chat/editor-ops";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyEditor = BlockNoteEditor<any, any, any>;
 
-export interface ChatEntry {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  /** Assistant: the edits it made, one line each. */
-  changes?: string[];
-  /** Assistant: what it couldn't do, and anything worth knowing about what it did. */
-  notes?: DocChatNote[];
-  suggestions?: string[];
-  /** Assistant: the answer was cut off; the chat offers Continue. */
-  truncated?: boolean;
-  error?: boolean;
-  /** A line from the chat itself (Stopped…), never sent to the model. */
-  notice?: boolean;
-  /**
-   * The page before and after this answer's changes, for "Undo these
-   * changes". Only the latest answer that changed the page has one: undoing
-   * an older one would also throw away the answers after it.
-   */
-  undo?: { before: unknown[]; after: string };
-  undone?: boolean;
-}
+export type { ChatEntry };
 
 export interface BuildStep {
   id: string;
@@ -82,6 +62,8 @@ export function useDocAssistant(opts: {
   title: string;
   description: string;
   projectSlug?: string | null;
+  /** Where this page's chat is kept in the browser tab (see chat-store.ts). */
+  storageKey?: string;
 }) {
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [steps, setSteps] = useState<BuildStep[]>([]);
@@ -93,6 +75,26 @@ export function useDocAssistant(opts: {
   useEffect(() => {
     live.current = opts;
   });
+
+  // The chat survives leaving the page, reloads and closing the panel (this tab only).
+  // Loaded after mount, not during render, so the server-rendered page and the browser
+  // agree; merged by id, so a message sent before it ran stays and nothing duplicates.
+  const { storageKey } = opts;
+  const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!storageKey) return;
+    const saved = loadChat(storageKey);
+    /* eslint-disable react-hooks/set-state-in-effect -- browser storage can only be read after mount */
+    setMessages((ms) => {
+      const ids = new Set(saved.map((m) => m.id));
+      return [...saved, ...ms.filter((m) => !ids.has(m.id))];
+    });
+    setRestoredKey(storageKey);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [storageKey]);
+  useEffect(() => {
+    if (storageKey && restoredKey === storageKey) saveChat(storageKey, messages);
+  }, [storageKey, restoredKey, messages]);
 
   const send = useCallback(
     async (prompt: string) => {

@@ -2275,6 +2275,7 @@ export default function DocRenderer({ doc, slug, projectSlug, isSectionOverview 
               title={editorState.title}
               description={editorState.description || ""}
               projectSlug={projectSlug || null}
+              pageKey={slug}
               onClose={() => setChatOpen(false)}
               onRequestEdit={() => {
                 setEditorState((prev) => ({

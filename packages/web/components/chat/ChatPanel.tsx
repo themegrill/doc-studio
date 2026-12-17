@@ -7,6 +7,7 @@ import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import TypingIndicator from "./TypingIndicator";
+import { chatKey } from "@/lib/doc-chat/chat-store";
 import { useDocAssistant } from "./use-doc-assistant";
 
 interface ChatPanelProps {
@@ -15,6 +16,8 @@ interface ChatPanelProps {
   title: string;
   description: string;
   projectSlug?: string | null;
+  /** Identifies the page, so its chat is kept for this browser tab. */
+  pageKey?: string;
   onClose: () => void;
   /** Turns on edit mode, so the assistant can change the page. */
   onRequestEdit?: () => void;
@@ -26,8 +29,14 @@ interface ChatPanelProps {
  * edit is applied to the page as soon as it is written, and the answer ends
  * with the reply (or an error that says what happened). See lib/doc-chat.
  */
-export default function ChatPanel({ editor, title, description, projectSlug, onClose, onRequestEdit }: ChatPanelProps) {
-  const { messages, steps, reply, busy, send, stop, undo } = useDocAssistant({ editor, title, description, projectSlug });
+export default function ChatPanel({ editor, title, description, projectSlug, pageKey, onClose, onRequestEdit }: ChatPanelProps) {
+  const { messages, steps, reply, busy, send, stop, undo } = useDocAssistant({
+    editor,
+    title,
+    description,
+    projectSlug,
+    storageKey: pageKey ? chatKey(projectSlug, pageKey) : undefined,
+  });
   const [input, setInput] = useState("");
   /** The answer whose undo is waiting for "Undo anyway" (the page changed since). */
   const [confirmUndo, setConfirmUndo] = useState<string | null>(null);

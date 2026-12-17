@@ -195,6 +195,7 @@ export default function SectionPage({
               title={sectionTitle}
               description={`Section page for ${sectionTitle}`}
               projectSlug={projectSlug || null}
+              pageKey={`section:${sectionSlug}`}
               onClose={() => setChatOpen(false)}
             />
           </div>
