@@ -8,6 +8,7 @@
     "build": "node db/migrate-on-build.mjs && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test lib/doc-chat/*.test.ts",
     "db:start": "cd ../.. && docker-compose up -d",
     "db:stop": "cd ../.. && docker-compose down",
     "db:reset": "cd ../.. && docker-compose down -v && docker-compose up -d",
