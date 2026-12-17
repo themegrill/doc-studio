@@ -74,14 +74,6 @@ export default function SectionPage({
     if (!isEditing) setChatOpen(false);
   }, [isEditing]);
 
-  // Document context for AI chat
-  const documentContext = {
-    title: sectionTitle,
-    description: `Section page for ${sectionTitle}`,
-    projectSlug: projectSlug || null,
-    blocksPreview: "",
-  };
-
   const handleSave = useCallback(async () => {
     const currentTitle = titleRef.current;
 
@@ -200,7 +192,9 @@ export default function SectionPage({
           {/* Keep ChatPanel mounted so conversation is preserved when toggling open/closed */}
           <div className={chatOpen ? "" : "hidden"}>
             <ChatPanel
-              documentContext={documentContext}
+              title={sectionTitle}
+              description={`Section page for ${sectionTitle}`}
+              projectSlug={projectSlug || null}
               onClose={() => setChatOpen(false)}
             />
           </div>

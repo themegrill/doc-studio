@@ -1272,7 +1272,8 @@ export default function DocRenderer({ doc, slug, projectSlug, isSectionOverview 
     return () => clearTimeout(t);
   }, [editor, editorState.isEditing]);
 
-  // Compute document context for AI chat
+  // Short plain-text preview of the page for the SEO helpers. The AI chat
+  // doesn't use it: it reads the live editor document every time it sends.
   const documentContext = useMemo(
     () => ({
       title: editorState.title,
@@ -1300,7 +1301,7 @@ export default function DocRenderer({ doc, slug, projectSlug, isSectionOverview 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [editorState.title, editorState.description, projectSlug],
     // editor.document intentionally omitted: accessing it creates a new array reference
-    // on every call, defeating memoization. The preview is best-effort context for AI chat.
+    // on every call, defeating memoization. The preview is best-effort context.
   );
 
   // Blocks as the lint rules see them. Keyed on contentVersion so it refreshes
@@ -2271,7 +2272,9 @@ export default function DocRenderer({ doc, slug, projectSlug, isSectionOverview 
             <ChatPanel
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               editor={editor as any}
-              documentContext={documentContext}
+              title={editorState.title}
+              description={editorState.description || ""}
+              projectSlug={projectSlug || null}
               onClose={() => setChatOpen(false)}
               onRequestEdit={() => {
                 setEditorState((prev) => ({
