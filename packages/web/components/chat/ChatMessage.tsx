@@ -1,17 +1,56 @@
-import { AlertCircle, CheckCircle, Info } from "lucide-react";
+import { AlertCircle, CheckCircle, Info, Undo2 } from "lucide-react";
 import type { ChatEntry } from "./use-doc-assistant";
 
 interface ChatMessageProps {
   message: ChatEntry;
   /** Sends a suggestion (or Continue) as the next message; absent while the assistant is busy. */
   onSuggestion?: (text: string) => void;
+  /** Undoes this answer's changes; absent while the assistant is busy. */
+  onUndo?: () => void;
+  /** The page changed since this answer: ask before undoing. */
+  confirmUndo?: boolean;
+  onCancelUndo?: () => void;
 }
 
 export const CONTINUE_PROMPT = "Continue where you stopped.";
 
-export default function ChatMessage({ message, onSuggestion }: ChatMessageProps) {
+function UndoControl({ onUndo, confirm, onCancel }: { onUndo: () => void; confirm?: boolean; onCancel?: () => void }) {
+  if (confirm)
+    return (
+      <div className="text-xs text-gray-700 space-y-1">
+        <p>The page has changed since this answer. Undoing will also remove those later changes.</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={onUndo} className="font-medium text-red-700 hover:underline">
+            Undo anyway
+          </button>
+          <button type="button" onClick={onCancel} className="text-gray-600 hover:underline">
+            Keep everything
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <button
+      type="button"
+      onClick={onUndo}
+      className="flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
+      title="Put the page back as it was before this answer"
+    >
+      <Undo2 size={12} /> Undo these changes
+    </button>
+  );
+}
+
+export default function ChatMessage({ message, onSuggestion, onUndo, confirmUndo, onCancelUndo }: ChatMessageProps) {
+  const undo = message.undo && onUndo ? <UndoControl onUndo={onUndo} confirm={confirmUndo} onCancel={onCancelUndo} /> : null;
+
   if (message.notice)
-    return <div className="text-center text-xs text-gray-500 py-1">{message.text}</div>;
+    return (
+      <div className="flex flex-col items-center gap-1 py-1">
+        <span className="text-xs text-gray-500">{message.text}</span>
+        {undo}
+      </div>
+    );
 
   if (message.role === "user")
     return (
@@ -60,6 +99,8 @@ export default function ChatMessage({ message, onSuggestion }: ChatMessageProps)
             ))}
           </ul>
         )}
+
+        {undo}
 
         {onSuggestion && chips.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">

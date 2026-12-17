@@ -1,6 +1,6 @@
 "use client";
 
-import type { BlockNoteEditor } from "@blocknote/core";
+import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendDocChat } from "@/lib/doc-chat/client";
 import { DOC_CHAT_LIMITS, type DocChatEvent, type DocChatNote } from "@/lib/doc-chat/contract";
@@ -23,6 +23,13 @@ export interface ChatEntry {
   error?: boolean;
   /** A line from the chat itself (Stopped…), never sent to the model. */
   notice?: boolean;
+  /**
+   * The page before and after this answer's changes, for "Undo these
+   * changes". Only the latest answer that changed the page has one: undoing
+   * an older one would also throw away the answers after it.
+   */
+  undo?: { before: unknown[]; after: string };
+  undone?: boolean;
 }
 
 export interface BuildStep {
@@ -62,6 +69,8 @@ export function nextProgress(
     ? steps.map((s) => (s.id === event.stepId ? { ...s, done: true } : s))
     : [...steps, { id: event.stepId, label: event.description, done: true }];
 }
+
+const pageJson = (editor: AnyEditor) => JSON.stringify(editor.document);
 
 /**
  * The doc chat for one page. Each message sends the prompt, this chat's
@@ -103,6 +112,16 @@ export function useDocAssistant(opts: {
       let applied = 0;
       let answered = false;
       const failed: DocChatNote[] = [];
+      /** The page just before this answer's first change. */
+      let before: unknown[] | null = null;
+      /** The undo for the message that ends this answer, once it changed the page. */
+      const undoFor = (): Pick<ChatEntry, "undo"> =>
+        editor && before && applied > 0 ? { undo: { before, after: pageJson(editor) } } : {};
+      /** Adds this answer's last message; a new undo replaces the older ones. */
+      const finish = (entry: Omit<ChatEntry, "id">) => {
+        const withUndo = { id: nextId(), ...entry, ...undoFor() };
+        setMessages((ms) => [...(withUndo.undo ? ms.map((m) => (m.undo ? { ...m, undo: undefined } : m)) : ms), withUndo]);
+      };
 
       const onEvent = (event: DocChatEvent) => {
         switch (event.type) {
@@ -112,6 +131,7 @@ export function useDocAssistant(opts: {
           case "step":
             try {
               if (!editor) throw new Error("the editor isn't open");
+              before ??= JSON.parse(pageJson(editor)) as unknown[];
               applyEditorOps(editor, event.ops);
               applied++;
             } catch (e) {
@@ -129,31 +149,24 @@ export function useDocAssistant(opts: {
             answered = true;
             const failedNames = new Set(failed.map((f) => f.about));
             const changes = event.changes.filter((c) => !failedNames.has(c));
-            setMessages((ms) => [
-              ...ms,
-              {
-                id: nextId(),
-                role: "assistant",
-                // Never claim an edit the editor didn't take.
-                text: failed.length
-                  ? applied === 0
-                    ? "The page changed while I was working, so I couldn't apply my changes. The notes below say what."
-                    : `I made ${applied} of the ${event.changes.length} changes. The notes below say what I couldn't do.`
-                  : event.reply,
-                changes,
-                notes: [...event.notes, ...failed],
-                suggestions: event.suggestions,
-                truncated: event.truncated,
-              },
-            ]);
+            finish({
+              role: "assistant",
+              // Never claim an edit the editor didn't take.
+              text: failed.length
+                ? applied === 0
+                  ? "The page changed while I was working, so I couldn't apply my changes. The notes below say what."
+                  : `I made ${applied} of the ${event.changes.length} changes. The notes below say what I couldn't do.`
+                : event.reply,
+              changes,
+              notes: [...event.notes, ...failed],
+              suggestions: event.suggestions,
+              truncated: event.truncated,
+            });
             return;
           }
           case "error":
             answered = true;
-            setMessages((ms) => [
-              ...ms,
-              { id: nextId(), role: "assistant", text: event.message, error: true, notes: failed.length ? failed : undefined },
-            ]);
+            finish({ role: "assistant", text: event.message, error: true, notes: failed.length ? failed : undefined });
             return;
         }
       };
@@ -172,15 +185,11 @@ export function useDocAssistant(opts: {
         );
       } finally {
         if (abort.signal.aborted && !answered)
-          setMessages((ms) => [
-            ...ms,
-            {
-              id: nextId(),
-              role: "assistant",
-              notice: true,
-              text: applied > 0 ? "Stopped. What was changed so far stays on the page." : "Stopped.",
-            },
-          ]);
+          finish({
+            role: "assistant",
+            notice: true,
+            text: applied > 0 ? "Stopped. What was changed so far stays on the page." : "Stopped.",
+          });
         controller.current = null;
         setBusy(false);
         setSteps([]);
@@ -191,6 +200,27 @@ export function useDocAssistant(opts: {
   );
 
   const stop = useCallback(() => controller.current?.abort(), []);
+
+  /**
+   * Puts the page back as it was before an answer's changes, in one step.
+   * Returns "changed" (and does nothing) when the page was edited since that
+   * answer, unless `force`: undoing then would also drop those later edits.
+   */
+  const undo = useCallback(
+    (id: string, force = false): "done" | "changed" | "unavailable" => {
+      const editor = live.current.editor;
+      const entry = messages.find((m) => m.id === id);
+      if (!editor || !entry?.undo || controller.current) return "unavailable";
+      if (!force && pageJson(editor) !== entry.undo.after) return "changed";
+      editor.replaceBlocks(editor.document, entry.undo.before as PartialBlock[]);
+      setMessages((ms) => [
+        ...ms.map((m) => (m.id === id ? { ...m, undo: undefined, undone: true } : m)),
+        { id: nextId(), role: "assistant", notice: true, text: "Undid the changes from that answer." },
+      ]);
+      return "done";
+    },
+    [messages],
+  );
 
   // Leaving the page mid-answer stops it, so the server frees the one-at-a-time slot.
   // Deferred one tick: React's dev-mode double mount unmounts and remounts at once.
@@ -205,5 +235,5 @@ export function useDocAssistant(opts: {
     };
   }, []);
 
-  return { messages, steps, reply, busy, send, stop };
+  return { messages, steps, reply, busy, send, stop, undo };
 }

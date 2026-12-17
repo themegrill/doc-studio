@@ -27,8 +27,10 @@ interface ChatPanelProps {
  * with the reply (or an error that says what happened). See lib/doc-chat.
  */
 export default function ChatPanel({ editor, title, description, projectSlug, onClose, onRequestEdit }: ChatPanelProps) {
-  const { messages, steps, reply, busy, send, stop } = useDocAssistant({ editor, title, description, projectSlug });
+  const { messages, steps, reply, busy, send, stop, undo } = useDocAssistant({ editor, title, description, projectSlug });
   const [input, setInput] = useState("");
+  /** The answer whose undo is waiting for "Undo anyway" (the page changed since). */
+  const [confirmUndo, setConfirmUndo] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const editable = !!editor?.isEditable;
 
@@ -72,12 +74,23 @@ export default function ChatPanel({ editor, title, description, projectSlug, onC
             message={{
               id: "welcome",
               role: "assistant",
-              text: "Hi! Ask me to write, rewrite or tidy up this page, or ask me about it. I change the page directly, and you'll see each change as I make it.",
+              text: "Hi! Ask me to write, rewrite or tidy up this page, or ask me about it. I change the page directly, you'll see each change as I make it, and you can undo a whole answer in one step.",
             }}
           />
         )}
         {messages.map((m) => (
-          <ChatMessage key={m.id} message={m} onSuggestion={busy ? undefined : (s) => submit(s)} />
+          <ChatMessage
+            key={m.id}
+            message={m}
+            onSuggestion={busy ? undefined : (s) => submit(s)}
+            onUndo={
+              busy
+                ? undefined
+                : () => setConfirmUndo(undo(m.id, confirmUndo === m.id) === "changed" ? m.id : null)
+            }
+            confirmUndo={confirmUndo === m.id}
+            onCancelUndo={() => setConfirmUndo(null)}
+          />
         ))}
 
         {busy && (
