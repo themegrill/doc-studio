@@ -25,11 +25,17 @@ const nextId = () => `m${Date.now().toString(36)}${++seq}`;
 /**
  * What the model sees of an earlier message. Assistant turns carry the edits
  * they made, so a follow-up like "make that shorter" has something to point
- * at (the page alone doesn't say which part the assistant wrote).
+ * at (the page alone doesn't say which part the assistant wrote), and say
+ * when they were cut off.
  */
 export function historyText(m: ChatEntry): string {
-  const changes = m.role === "assistant" && m.changes?.length ? `\n(Changes I made: ${m.changes.join("; ")})` : "";
-  return `${m.text}${changes}`.slice(0, DOC_CHAT_LIMITS.historyMessageMax);
+  if (m.role === "user") return m.text.slice(0, DOC_CHAT_LIMITS.historyMessageMax);
+  const extra = [
+    m.changes?.length ? `(Changes I made: ${m.changes.join("; ")})` : "",
+    // So "Continue" knows there is more to do, and where it stopped.
+    m.truncated ? "(My answer was cut off before I finished the request.)" : "",
+  ].filter(Boolean);
+  return [m.text, ...extra].join("\n").slice(0, DOC_CHAT_LIMITS.historyMessageMax);
 }
 
 /**
