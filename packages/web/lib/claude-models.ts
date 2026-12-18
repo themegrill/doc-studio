@@ -66,6 +66,19 @@ export function acceptsForcedToolChoice(model: string): boolean {
 	return FORCED_TOOL_MODELS.test(model.trim());
 }
 
+/**
+ * Current Claude models think before answering unless told not to, and the
+ * thinking counts toward the output limit: a small limit can run out before
+ * any answer is written. Short answers get this much extra room. Only the
+ * tokens actually used are billed.
+ */
+export const THINKING_ROOM = 2_048;
+
+/** An output limit for an answer of about `answerTokens`, with room to think first. */
+export function outputLimit(answerTokens: number): number {
+	return answerTokens + THINKING_ROOM;
+}
+
 /** US dollars per million tokens. */
 interface Price {
 	input: number;

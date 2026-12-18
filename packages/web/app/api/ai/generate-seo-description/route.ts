@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { validateAIFeature, getAIConfig } from "@/lib/ai-config";
+import { outputLimit } from "@/lib/claude-models";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 import {
   buildGuidelinePrompt,
@@ -56,7 +57,7 @@ Output a single meta description of ${min}–${max} characters.`;
             model: anthropic(config.defaultModel),
             system,
             prompt: nudge ? `${basePrompt}\n\n${nudge}` : basePrompt,
-            maxOutputTokens: 200,
+            maxOutputTokens: outputLimit(200),
           });
           return {
             text,

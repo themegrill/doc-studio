@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db/postgres";
 import { parseBetterDocsCSV, getDocumentStats, ParsedDocument, ParseResult } from "@/lib/migration/csv-parser";
 import { convertHTMLToBlockNote } from "@/lib/migration/html-to-blocknote";
 import { getAIConfig } from "@/lib/ai-config";
-import { currentClaudeModel } from "@/lib/claude-models";
+import { currentClaudeModel, outputLimit } from "@/lib/claude-models";
 import { invalidateKbCache } from "@/lib/kb-cache";
 import Anthropic from "@anthropic-ai/sdk";
 import type { JSONValue } from "postgres";
@@ -573,7 +573,7 @@ ${bodyText.slice(0, 8000)}`;
     try {
       const message = await client.messages.create({
         model,
-        max_tokens: 1500,
+        max_tokens: outputLimit(1500),
         system: KB_EXTRACTION_SYSTEM_PROMPT,
         messages: [{ role: "user", content: userMessage }],
       });

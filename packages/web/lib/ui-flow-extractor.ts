@@ -6,7 +6,7 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
-import { DEFAULT_CLAUDE_MODEL } from "./claude-models";
+import { DEFAULT_CLAUDE_MODEL, outputLimit } from "./claude-models";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -208,7 +208,7 @@ async function analyzeImageBuffer(
 
     const response = await client.messages.create({
       model,
-      max_tokens: 3000,
+      max_tokens: outputLimit(3000),
       system: kbPrompt(),
       messages: [
         {

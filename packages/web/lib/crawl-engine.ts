@@ -1,5 +1,5 @@
 import { getAIConfig } from "@/lib/ai-config";
-import { DEFAULT_CLAUDE_MODEL } from "@/lib/claude-models";
+import { acceptsForcedToolChoice, DEFAULT_CLAUDE_MODEL, outputLimit } from "@/lib/claude-models";
 import Anthropic from "@anthropic-ai/sdk";
 import axios from "axios";
 import type { Cheerio, CheerioAPI } from "cheerio";
@@ -715,7 +715,7 @@ export async function refineBatch(
   console.log(`Refining batch ${batchNumber}/${totalBatches}...`);
   const response = await anthropic.messages.create({
     model: DEFAULT_CLAUDE_MODEL,
-    max_tokens: 8000,
+    max_tokens: outputLimit(8000),
     tools: [
       {
         ...refineBatchTool,
@@ -725,7 +725,10 @@ export async function refineBatch(
         },
       },
     ],
-    tool_choice: { type: "tool", name: "extract_kb_signals" },
+    // Opus 5.5 and Sonnet 5.5 reject a forced tool; the prompt asks for it instead.
+    tool_choice: acceptsForcedToolChoice(DEFAULT_CLAUDE_MODEL)
+      ? { type: "tool", name: "extract_kb_signals" }
+      : { type: "auto" },
     messages: [
       {
         role: "user",
@@ -742,6 +745,7 @@ Rules:
 - Put uncertainty into openQuestions.
 - IMPORTANT: Only extract information about the product on ${startDomain}. If the pages contain content about unrelated products, plugins, or services from other vendors, discard that content entirely. Do not reference other product names in openQuestions or any other field.
 - If the pages contain no useful product information (e.g. only blog posts, default WordPress content, or unrelated content), return empty arrays for features, useCases, and howTos.
+- Answer by calling the extract_kb_signals tool, not in plain text.
 
 Input pages:
 ${JSON.stringify(pages)}`.trim(),

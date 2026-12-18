@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { validateAIFeature, getAIConfig } from "@/lib/ai-config";
+import { outputLimit } from "@/lib/claude-models";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 import { buildGuidelinePrompt } from "@/lib/editorial/ai-prompt";
 
@@ -55,7 +56,8 @@ ${content}
 ${
   currentTitle ? `Current title: "${currentTitle}"\n\n` : ""
 }Generate a better title that accurately describes this content, in at most ${guidelines.title.maxWords} words.`,
-      maxOutputTokens: Math.min(config.maxTokens, 100), // Titles don't need many tokens
+      // A title is short, but the model may think before writing it.
+      maxOutputTokens: outputLimit(Math.min(config.maxTokens, 100)),
     });
 
     const generatedTitle = text.trim().replace(/^["']|["']$/g, "");

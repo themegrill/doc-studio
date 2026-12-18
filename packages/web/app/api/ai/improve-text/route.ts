@@ -3,6 +3,7 @@ import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { validateAIFeature, getAIConfig } from "@/lib/ai-config";
+import { outputLimit } from "@/lib/claude-models";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 import { buildGuidelinePrompt } from "@/lib/editorial/ai-prompt";
 
@@ -60,7 +61,7 @@ Additional rules:
       prompt: `Improve this ${context}:
 
 ${text}`,
-      maxOutputTokens: Math.min(config.maxTokens, 300),
+      maxOutputTokens: outputLimit(Math.min(config.maxTokens, 300)),
     });
 
     const result = improvedText.trim();

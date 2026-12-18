@@ -3,6 +3,8 @@ import test from "node:test";
 import {
 	acceptsForcedToolChoice,
 	CLAUDE_MODEL_OPTIONS,
+	outputLimit,
+	THINKING_ROOM,
 	currentClaudeModel,
 	DEFAULT_CLAUDE_MODEL,
 	estimateClaudeCost,
@@ -55,6 +57,11 @@ test("only models known to accept it get a forced tool choice", () => {
 		assert.equal(acceptsForcedToolChoice(id), false, id);
 	for (const id of ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-sonnet-5", "claude-opus-5", "claude-opus-4-8"])
 		assert.equal(acceptsForcedToolChoice(id), true, id);
+});
+
+test("short answers get room to think first", () => {
+	assert.equal(outputLimit(100), 100 + THINKING_ROOM);
+	assert.ok(THINKING_ROOM >= 1024);
 });
 
 test("cost estimates use current prices, including Haiku 5.5's long-prompt tier", () => {
