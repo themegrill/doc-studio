@@ -104,7 +104,6 @@ Meta description: ${metaDescription || "(not set)"}
 
 Content:
 ${content}`,
-      temperature: 0.3,
     });
 
     // Prefix the ids so a review finding can never collide with a rule finding.

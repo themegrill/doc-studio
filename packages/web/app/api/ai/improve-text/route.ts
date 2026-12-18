@@ -60,7 +60,6 @@ Additional rules:
       prompt: `Improve this ${context}:
 
 ${text}`,
-      temperature: config.temperature,
       maxOutputTokens: Math.min(config.maxTokens, 300),
     });
 

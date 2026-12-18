@@ -57,7 +57,6 @@ Output a single meta title of ${min}–${max} characters.`;
             model: anthropic(config.defaultModel),
             system,
             prompt: nudge ? `${basePrompt}\n\n${nudge}` : basePrompt,
-            temperature: 0.4,
             maxOutputTokens: 120,
           });
           return {

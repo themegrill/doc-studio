@@ -22,7 +22,7 @@ async function main() {
   const model = process.env.DOC_CHAT_MODEL || "claude-sonnet-4-5";
   const only = process.argv.slice(2);
   const samples = only.length ? EVAL_SAMPLES.filter((s) => only.includes(s.id)) : EVAL_SAMPLES;
-  const streamModel = anthropicDocChatModel({ apiKey, model, temperature: 0.1 });
+  const streamModel = anthropicDocChatModel({ apiKey, model });
 
   let failed = 0;
   for (const sample of samples) {

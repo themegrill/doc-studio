@@ -54,7 +54,6 @@ ${content}
 ${
   currentDescription ? `Current description: "${currentDescription}"\n\n` : ""
 }Generate a better description that summarizes this content.`,
-      temperature: config.temperature,
       maxOutputTokens: config.maxTokens, // Descriptions don't need many tokens
     });
 

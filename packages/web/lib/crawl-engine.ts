@@ -715,7 +715,6 @@ export async function refineBatch(
   const response = await anthropic.messages.create({
     model: "claude-sonnet-4-6",
     max_tokens: 8000,
-    temperature: 0,
     tools: [
       {
         ...refineBatchTool,

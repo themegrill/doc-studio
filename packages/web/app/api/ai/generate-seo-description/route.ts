@@ -56,7 +56,6 @@ Output a single meta description of ${min}–${max} characters.`;
             model: anthropic(config.defaultModel),
             system,
             prompt: nudge ? `${basePrompt}\n\n${nudge}` : basePrompt,
-            temperature: 0.4,
             maxOutputTokens: 200,
           });
           return {

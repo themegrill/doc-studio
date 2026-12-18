@@ -62,14 +62,6 @@ export async function getModelToUse(): Promise<string> {
 }
 
 /**
- * Get temperature setting
- */
-export async function getTemperature(): Promise<number> {
-  const config = await getAIConfig();
-  return config.temperature || 0.7;
-}
-
-/**
  * Get max tokens setting
  */
 export async function getMaxTokens(): Promise<number> {

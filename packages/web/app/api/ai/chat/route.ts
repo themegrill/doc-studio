@@ -70,7 +70,6 @@ export async function POST(req: Request) {
       messages: modelMessages,
       tools,
       toolChoice: "auto", // Allow AI to choose: text response or tool use
-      temperature: config.temperature,
       maxOutputTokens: config.maxTokens,
       onFinish: async (result) => {
         const usage = result.usage;

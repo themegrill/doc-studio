@@ -128,8 +128,6 @@ export async function POST(req: Request) {
             streamModel: anthropicDocChatModel({
               apiKey: config.apiKey,
               model: config.defaultModel,
-              // Accuracy over creativity for documentation.
-              temperature: 0.1,
             }),
           },
           emit,

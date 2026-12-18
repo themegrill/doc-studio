@@ -292,29 +292,6 @@ export function AISettings() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="temperature">
-                Temperature: {settings.temperature}
-              </Label>
-              <Input
-                id="temperature"
-                type="range"
-                min="0"
-                max="1"
-                step="0.1"
-                value={settings.temperature}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    temperature: parseFloat(e.target.value),
-                  })
-                }
-              />
-              <p className="text-xs text-gray-500">
-                Lower = more focused, Higher = more creative
-              </p>
-            </div>
-
-            <div className="space-y-2">
               <Label htmlFor="maxTokens">Max Tokens</Label>
               <Input
                 id="maxTokens"

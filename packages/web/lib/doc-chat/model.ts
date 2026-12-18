@@ -8,7 +8,6 @@ import type { ModelInput, ModelPart } from "./run";
 export function anthropicDocChatModel(opts: {
   apiKey: string;
   model: string;
-  temperature?: number;
   maxOutputTokens?: number;
 }): (input: ModelInput) => AsyncIterable<ModelPart> {
   const anthropic = createAnthropic({ apiKey: opts.apiKey });
@@ -23,7 +22,6 @@ export function anthropicDocChatModel(opts: {
  */
 export function docChatModel(opts: {
   model: LanguageModel;
-  temperature?: number;
   maxOutputTokens?: number;
 }): (input: ModelInput) => AsyncIterable<ModelPart> {
   const tools = {
@@ -41,7 +39,6 @@ export function docChatModel(opts: {
       tools,
       toolChoice: { type: "tool", toolName: TOOL_NAME },
       maxOutputTokens: opts.maxOutputTokens ?? DOC_CHAT_LIMITS.maxOutputTokens,
-      temperature: opts.temperature,
       abortSignal: input.signal,
       // Errors arrive as `error` parts below and are thrown from here.
       onError: () => {},

@@ -55,7 +55,6 @@ ${content}
 ${
   currentTitle ? `Current title: "${currentTitle}"\n\n` : ""
 }Generate a better title that accurately describes this content, in at most ${guidelines.title.maxWords} words.`,
-      temperature: config.temperature,
       maxOutputTokens: Math.min(config.maxTokens, 100), // Titles don't need many tokens
     });
 
