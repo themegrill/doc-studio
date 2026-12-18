@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db/postgres";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
+import { checkCreateUser } from "@/lib/user-admin-rules";
 import bcrypt from "bcryptjs";
 
 // GET /api/users - List all users
@@ -107,7 +108,11 @@ export async function POST(req: NextRequest) {
 
     // Validate role
     const validRoles = ["user", "admin", "super_admin"];
-    const userRole = role && validRoles.includes(role) ? role : "user";
+    const newUserRole = role && validRoles.includes(role) ? role : "user";
+    const allowed = checkCreateUser(userRole, newUserRole);
+    if (!allowed.ok) {
+      return NextResponse.json({ error: allowed.error }, { status: allowed.status });
+    }
 
     // Check if user already exists
     const existingUser = await sql`
@@ -127,7 +132,7 @@ export async function POST(req: NextRequest) {
     // Create user
     const [user] = await sql`
       INSERT INTO users (email, name, image, hashed_password, role)
-      VALUES (${email}, ${name || null}, ${image || null}, ${hashedPassword}, ${userRole})
+      VALUES (${email}, ${name || null}, ${image || null}, ${hashedPassword}, ${newUserRole})
       RETURNING id, email, name, image, role, created_at
     `;
 

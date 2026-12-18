@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db/postgres";
 import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
+import { checkDeleteUser, checkUpdateUser } from "@/lib/user-admin-rules";
 import bcrypt from "bcryptjs";
 
 // GET /api/users/[userId] - Get single user
@@ -101,12 +102,17 @@ export async function PATCH(
     }
 
     // Check if user exists
-    const [existingUser] = await sql`
-      SELECT id FROM users WHERE id = ${userId}
+    const [existingUser] = await sql<{ id: string; role: string }[]>`
+      SELECT id, role FROM users WHERE id = ${userId}
     `;
 
     if (!existingUser) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const allowed = checkUpdateUser({ id: session.user.id, role: userRole }, existingUser, role);
+    if (!allowed.ok) {
+      return NextResponse.json({ error: allowed.error }, { status: allowed.status });
     }
 
     // Hash password if provided
@@ -180,12 +186,17 @@ export async function DELETE(
     }
 
     // Check if user exists
-    const [existingUser] = await sql`
-      SELECT id FROM users WHERE id = ${userId}
+    const [existingUser] = await sql<{ id: string; role: string }[]>`
+      SELECT id, role FROM users WHERE id = ${userId}
     `;
 
     if (!existingUser) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const allowed = checkDeleteUser(userRole, existingUser);
+    if (!allowed.ok) {
+      return NextResponse.json({ error: allowed.error }, { status: allowed.status });
     }
 
     // Delete user (cascades to project_members)
