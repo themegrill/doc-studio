@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BlockNoteEditor } from "@blocknote/core";
-import { CheckCircle, Edit3, Loader2 } from "lucide-react";
+import { Edit3, Loader2 } from "lucide-react";
+import AssistantAvatar from "./AssistantAvatar";
 import ChatHeader from "./ChatHeader";
-import ChatMessage from "./ChatMessage";
+import ChatMessage, { CONTINUE_PROMPT } from "./ChatMessage";
 import ChatInput from "./ChatInput";
-import TypingIndicator from "./TypingIndicator";
 import { chatKey } from "@/lib/doc-chat/chat-store";
-import { useDocAssistant } from "./use-doc-assistant";
+import { useDocAssistant, type BuildStep } from "./use-doc-assistant";
 
 interface ChatPanelProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,10 +24,12 @@ interface ChatPanelProps {
 }
 
 /**
- * The documentation assistant. Each message is answered by one streamed
- * tool call on the server (app/api/ai/doc-chat): the plan shows first, each
- * edit is applied to the page as soon as it is written, and the answer ends
- * with the reply (or an error that says what happened). See lib/doc-chat.
+ * The documentation assistant, as a full-height sheet on the right of the
+ * page (laid out like Memberzo's AI Builder panel). Each message is answered
+ * by one streamed tool call on the server (app/api/ai/doc-chat): the plan
+ * shows first as a progress list, each edit is applied to the page as soon as
+ * it is written, and the answer ends with the reply (or an error that says
+ * what happened). See lib/doc-chat.
  */
 export default function ChatPanel({ editor, title, description, projectSlug, pageKey, onClose, onRequestEdit }: ChatPanelProps) {
   const { messages, steps, reply, busy, send, stop, undo } = useDocAssistant({
@@ -44,8 +46,8 @@ export default function ChatPanel({ editor, title, description, projectSlug, pag
   const editable = !!editor?.isEditable;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, steps, reply]);
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages, steps, reply, busy]);
 
   const submit = (text = input) => {
     if (!text.trim() || busy) return;
@@ -53,17 +55,27 @@ export default function ChatPanel({ editor, title, description, projectSlug, pag
     void send(text);
   };
 
+  // Follow-ups belong to the latest answer only, and sit above the input.
+  const latest = messages.at(-1);
+  const suggestions =
+    latest?.role === "assistant" && !latest.notice
+      ? [...(latest.truncated ? [CONTINUE_PROMPT] : []), ...(latest.suggestions ?? [])]
+      : [];
+
   return (
-    <div className="fixed bottom-6 right-6 w-[400px] h-[600px] bg-white shadow-2xl border border-gray-200 rounded-lg z-40 flex flex-col animate-in slide-in-from-bottom fade-in duration-300">
+    <section
+      aria-label="AI assistant"
+      className="fixed right-4 top-20 bottom-4 z-40 flex w-[400px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl animate-in slide-in-from-right fade-in duration-200"
+    >
       <ChatHeader onClose={onClose} />
 
       {!editor && (
-        <div className="px-4 py-2 bg-blue-50 border-b border-blue-100 text-xs text-blue-900">
+        <div className="mx-4 mt-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
           I can answer questions here, but this page has no content for me to change.
         </div>
       )}
       {editor && !editable && (
-        <div className="px-4 py-2 bg-blue-50 border-b border-blue-100 text-xs text-blue-900 flex items-center gap-2">
+        <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
           <span className="flex-1">Editing is off. I can answer questions, but I can&apos;t change the page.</span>
           {onRequestEdit && (
             <button
@@ -77,21 +89,20 @@ export default function ChatPanel({ editor, title, description, projectSlug, pag
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
-        {messages.length === 0 && (
-          <ChatMessage
-            message={{
-              id: "welcome",
-              role: "assistant",
-              text: "Hi! Ask me to write, rewrite or tidy up this page, or ask me about it. I change the page directly, you'll see each change as I make it, and you can undo a whole answer in one step.",
-            }}
-          />
+      <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
+        {messages.length === 0 && !busy && (
+          <div className="flex items-start gap-2 text-sm">
+            <AssistantAvatar />
+            <div className="text-gray-500">
+              Ask me to write, rewrite or tidy up this page, or ask me about it, e.g. &ldquo;add a troubleshooting
+              section&rdquo;. You&apos;ll see each change as I make it, and you can undo a whole answer in one step.
+            </div>
+          </div>
         )}
         {messages.map((m) => (
           <ChatMessage
             key={m.id}
             message={m}
-            onSuggestion={busy ? undefined : (s) => submit(s)}
             onUndo={
               busy
                 ? undefined
@@ -101,32 +112,7 @@ export default function ChatPanel({ editor, title, description, projectSlug, pag
             onCancelUndo={() => setConfirmUndo(null)}
           />
         ))}
-
-        {busy && (
-          <div className="space-y-2">
-            {steps.length > 0 ? (
-              <ul className="ml-1 text-xs text-gray-700 space-y-1">
-                {steps.map((s) => (
-                  <li key={s.id} className="flex items-center gap-2">
-                    {s.done ? (
-                      <CheckCircle size={13} className="text-green-600 shrink-0" />
-                    ) : (
-                      <Loader2 size={13} className="animate-spin text-blue-600 shrink-0" />
-                    )}
-                    <span className={s.done ? "" : "text-gray-500"}>{s.label}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              !reply && <TypingIndicator />
-            )}
-            {reply && (
-              <div className="max-w-[90%] rounded-lg px-4 py-2 bg-gray-100 text-gray-900">
-                <div className="text-sm whitespace-pre-wrap break-words">{reply}</div>
-              </div>
-            )}
-          </div>
-        )}
+        {busy && <Progress steps={steps} reply={reply} />}
         <div ref={endRef} />
       </div>
 
@@ -136,8 +122,71 @@ export default function ChatPanel({ editor, title, description, projectSlug, pag
           submit();
         }}
       >
-        <ChatInput value={input} onChange={setInput} onSubmit={() => submit()} busy={busy} onStop={stop} />
+        <ChatInput
+          value={input}
+          onChange={setInput}
+          onSubmit={() => submit()}
+          busy={busy}
+          onStop={stop}
+          suggestions={suggestions}
+          onSuggestion={(s) => submit(s)}
+        />
       </form>
+    </section>
+  );
+}
+
+/**
+ * While the assistant works: its plan as a checklist (done, working on,
+ * still to do), then the reply as it streams in. A question with no edits
+ * shows the reply on its own.
+ */
+function Progress({ steps, reply }: { steps: BuildStep[]; reply: string }) {
+  if (steps.length === 0 && reply)
+    return (
+      <div className="flex items-start gap-2 text-sm">
+        <AssistantAvatar />
+        <div className="min-w-0 flex-1 whitespace-pre-wrap break-words text-gray-900">{reply}</div>
+      </div>
+    );
+
+  const all = [{ id: "read", label: "Read your request", done: steps.length > 0 }, ...steps];
+  const done = all.filter((s) => s.done).length;
+  const active = all.findIndex((s) => !s.done);
+  return (
+    <div className="flex items-start gap-2 text-sm">
+      <AssistantAvatar />
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="rounded-xl border border-gray-200 p-3">
+          <div className="mb-2 flex items-center justify-between text-sm font-medium text-gray-900">
+            {steps.length > 0 ? "Updating your page…" : "Working on it…"}
+            {steps.length > 0 && (
+              <span className="text-xs tabular-nums text-gray-500">
+                {done} / {all.length}
+              </span>
+            )}
+          </div>
+          <ul className="space-y-1.5">
+            {all.map((s, i) => (
+              <li
+                key={s.id}
+                className={`flex items-start gap-2 text-xs ${!s.done && i !== active ? "text-gray-400" : "text-gray-700"}`}
+              >
+                {s.done ? (
+                  <span className="mt-0.5 size-3 shrink-0 rounded-full bg-blue-600" aria-hidden />
+                ) : i === active ? (
+                  <Loader2 className="mt-0.5 size-3 shrink-0 animate-spin text-blue-600" aria-hidden />
+                ) : (
+                  <span className="mt-0.5 size-3 shrink-0 rounded-full border border-gray-300" aria-hidden />
+                )}
+                <span className="sr-only">{s.done ? "Done: " : i === active ? "Working on: " : "To do: "}</span>
+                <span>{s.label}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        {reply && <div className="whitespace-pre-wrap break-words text-gray-900">{reply}</div>}
+      </div>
     </div>
   );
 }
