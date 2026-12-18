@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
+import { isPlainSvg } from "@/lib/svg-safety";
 
 interface LogoImageProps {
   src: string;
@@ -9,14 +10,6 @@ interface LogoImageProps {
   width: number;
   height: number;
   className?: string;
-}
-
-// Sanitize SVG: strip script tags and event-handler attributes to prevent XSS.
-function sanitizeSvg(raw: string): string {
-  return raw
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/\s+on\w+="[^"]*"/gi, "")
-    .replace(/\s+on\w+='[^']*'/gi, "");
 }
 
 export default function LogoImage({ src, alt, width, height, className }: LogoImageProps) {
@@ -30,7 +23,9 @@ export default function LogoImage({ src, alt, width, height, className }: LogoIm
     fetch(src)
       .then((r) => r.text())
       .then((text) => {
-        if (!cancelled) setSvgContent(sanitizeSvg(text));
+        // Only a plain drawing is put into the page; anything that could run
+        // script stays an <img> (the fallback below), where it can't.
+        if (!cancelled && isPlainSvg(text)) setSvgContent(text);
       })
       .catch(() => {
         // Fetch failed — fall back to <Image> by leaving svgContent null.
