@@ -171,7 +171,7 @@ export default async function DocPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <DocRendererClient key={`${projectSeo.slug}/${slug}`} doc={doc} slug={slug} projectSlug={projectSeo.slug} />
     </>
