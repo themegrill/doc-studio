@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
+import { nextSecret, secretHint } from "@/lib/secret-settings";
 import { currentClaudeModel } from "@/lib/claude-models";
 import { NextResponse } from "next/server";
 
@@ -31,9 +32,15 @@ export async function GET() {
     const config = settings.find((s) => s.key === "ai.config")?.value || {};
     const features = settings.find((s) => s.key === "ai.features")?.value || {};
 
-    // Return settings or defaults
+    // Return settings or defaults. The API key is never sent back: only
+    // whether one is saved (and its last 4 characters), and whether the
+    // server has one in its environment to fall back on.
+    const savedKey = secretHint(config.apiKey);
     return NextResponse.json({
-      apiKey: config.apiKey || process.env.ANTHROPIC_API_KEY || "",
+      apiKey: "",
+      apiKeySaved: savedKey.saved,
+      apiKeyLast4: savedKey.last4,
+      apiKeyFromEnvironment: !!process.env.ANTHROPIC_API_KEY,
       // Shows the replacement if the saved model has been retired.
       defaultModel: currentClaudeModel(config.defaultModel),
       temperature: config.temperature || 0.7,
@@ -73,7 +80,12 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { apiKey, defaultModel, temperature, maxTokens, enabledFeatures } = body;
+    const { defaultModel, temperature, maxTokens, enabledFeatures } = body;
+
+    // A blank key keeps the saved one (the page never receives it);
+    // clearApiKey removes it, so the server's ANTHROPIC_API_KEY is used.
+    const [saved] = await sql`SELECT value FROM global_settings WHERE key = 'ai.config'`;
+    const apiKey = nextSecret(saved?.value?.apiKey, body.apiKey, body.clearApiKey === true);
 
     // Update AI config settings
     await sql`

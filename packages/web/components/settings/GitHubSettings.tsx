@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,16 +19,44 @@ export function GitHubSettings() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [config, setConfig] = useState<GitHubConfig>({ repo: "", token: "", branch: "main" });
+  // The saved token is never sent to the page: only whether there is one.
+  const [tokenInfo, setTokenInfo] = useState({ saved: false, last4: "" });
+
+  const load = useCallback(
+    () =>
+      fetch("/api/settings/github")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) return;
+          const { tokenSaved, tokenLast4, ...rest } = data;
+          setConfig({ ...rest, token: "" });
+          setTokenInfo({ saved: !!tokenSaved, last4: tokenLast4 || "" });
+        })
+        .catch(() => {}),
+    [],
+  );
 
   useEffect(() => {
-    fetch("/api/settings/github")
-      .then((r) => r.ok ? r.json() : null)
-      .then((data) => {
-        if (data) setConfig(data);
-      })
-      .catch(() => {})
-      .finally(() => setIsLoading(false));
-  }, []);
+    load().finally(() => setIsLoading(false));
+  }, [load]);
+
+  const handleRemoveToken = async () => {
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/settings/github", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...config, token: "", clearToken: true }),
+      });
+      if (!res.ok) throw new Error("Failed to remove");
+      await load();
+      toast({ title: "Token removed", description: "The saved GitHub token was removed." });
+    } catch {
+      toast({ title: "Error", description: "Failed to remove the GitHub token", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleSave = async () => {
     if (config.repo && !config.repo.includes("/")) {
@@ -50,6 +78,8 @@ export function GitHubSettings() {
 
       if (!res.ok) throw new Error("Failed to save");
 
+      // Shows the newly saved token's ending and clears the field.
+      await load();
       toast({ title: "Saved", description: "GitHub settings saved successfully" });
     } catch {
       toast({ title: "Error", description: "Failed to save GitHub settings", variant: "destructive" });
@@ -102,12 +132,26 @@ export function GitHubSettings() {
             type="password"
             value={config.token}
             onChange={(e) => setConfig({ ...config, token: e.target.value })}
-            placeholder="ghp_xxxxxxxxxxxx"
+            placeholder={
+              tokenInfo.saved
+                ? `Saved token${tokenInfo.last4 ? ` ending in ${tokenInfo.last4}` : ""}. Enter a new token to replace it`
+                : "ghp_xxxxxxxxxxxx"
+            }
           />
           <p className="text-xs text-gray-500">
-            Required for private repositories. Leave blank for public repos.
-            The token is stored securely in the database.
+            Required for private repositories. The saved token is never shown again; leave the
+            field blank to keep it.
           </p>
+          {tokenInfo.saved && (
+            <button
+              type="button"
+              onClick={handleRemoveToken}
+              disabled={isSaving}
+              className="text-xs text-red-600 hover:underline disabled:opacity-50"
+            >
+              Remove saved token
+            </button>
+          )}
         </div>
 
         <div className="space-y-2">

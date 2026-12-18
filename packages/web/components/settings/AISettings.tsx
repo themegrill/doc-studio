@@ -56,6 +56,8 @@ export function AISettings() {
   const [isTesting, setIsTesting] = useState(false);
   const [apiKeyStatus, setApiKeyStatus] = useState<"valid" | "invalid" | "unknown">("unknown");
   const [showApiKey, setShowApiKey] = useState(false);
+  // The saved key is never sent to the page: only whether there is one.
+  const [keyInfo, setKeyInfo] = useState({ saved: false, last4: "", fromEnv: false });
 
   const [settings, setSettings] = useState<AISettingsData>({
     apiKey: "",
@@ -79,9 +81,10 @@ export function AISettings() {
     try {
       const response = await fetch("/api/settings/ai");
       if (response.ok) {
-        const data = await response.json();
-        setSettings(data);
-        setApiKeyStatus(data.apiKey ? "valid" : "unknown");
+        const { apiKeySaved, apiKeyLast4, apiKeyFromEnvironment, ...data } = await response.json();
+        setSettings({ ...data, apiKey: "" });
+        setKeyInfo({ saved: !!apiKeySaved, last4: apiKeyLast4 || "", fromEnv: !!apiKeyFromEnvironment });
+        setApiKeyStatus("unknown");
       }
     } catch (error) {
       console.error("Failed to load AI settings:", error);
@@ -103,6 +106,8 @@ export function AISettings() {
         throw new Error("Failed to save settings");
       }
 
+      // Shows the newly saved key's ending and clears the field.
+      await loadSettings();
       toast({
         title: "Settings Saved",
         description: "AI settings have been updated successfully",
@@ -113,6 +118,24 @@ export function AISettings() {
         description: "Failed to save AI settings",
         variant: "destructive",
       });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleRemoveKey = async () => {
+    setIsSaving(true);
+    try {
+      const response = await fetch("/api/settings/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...settings, apiKey: "", clearApiKey: true }),
+      });
+      if (!response.ok) throw new Error("Failed to remove the key");
+      await loadSettings();
+      toast({ title: "Key removed", description: "The saved API key was removed." });
+    } catch {
+      toast({ title: "Error", description: "Failed to remove the saved API key", variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -198,7 +221,13 @@ export function AISettings() {
                   onChange={(e) =>
                     setSettings({ ...settings, apiKey: e.target.value })
                   }
-                  placeholder="sk-ant-api03-..."
+                  placeholder={
+                    keyInfo.saved
+                      ? `Saved key${keyInfo.last4 ? ` ending in ${keyInfo.last4}` : ""}. Enter a new key to replace it`
+                      : keyInfo.fromEnv
+                        ? "Using the server's ANTHROPIC_API_KEY. Enter a key to override it"
+                        : "sk-ant-api03-..."
+                  }
                   className="pr-10"
                 />
                 {apiKeyStatus === "valid" && (
@@ -225,13 +254,24 @@ export function AISettings() {
               >
                 Anthropic Console
               </a>
+              . The saved key is never shown again; leave the field blank to keep it.
             </p>
+            {keyInfo.saved && (
+              <button
+                type="button"
+                onClick={handleRemoveKey}
+                disabled={isSaving}
+                className="text-xs text-red-600 hover:underline disabled:opacity-50"
+              >
+                Remove saved key{keyInfo.fromEnv ? " (use the server's key instead)" : ""}
+              </button>
+            )}
           </div>
 
           <Button
             variant="outline"
             onClick={handleTestConnection}
-            disabled={!settings.apiKey || isTesting}
+            disabled={(!settings.apiKey && !keyInfo.saved && !keyInfo.fromEnv) || isTesting}
           >
             {isTesting ? (
               <>

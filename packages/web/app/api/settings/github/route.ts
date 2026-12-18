@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
+import { nextSecret, secretHint } from "@/lib/secret-settings";
 import { NextResponse } from "next/server";
 
 const SETTINGS_KEY = "github.config";
@@ -22,10 +23,14 @@ export async function GET() {
   `;
 
   const config = row?.value || {};
+  // The token is never sent back: only whether one is saved and its last 4 characters.
+  const token = secretHint(config.token);
 
   return NextResponse.json({
     repo: (config.repo as string) || "",
-    token: (config.token as string) || "",
+    token: "",
+    tokenSaved: token.saved,
+    tokenLast4: token.last4,
     branch: (config.branch as string) || "main",
   });
 }
@@ -43,11 +48,18 @@ export async function POST(req: Request) {
   }
 
   const body = await req.json();
-  const { repo, token, branch } = body as { repo: string; token: string; branch: string };
+  const { repo, token, branch, clearToken } = body as {
+    repo: string;
+    token?: string;
+    branch: string;
+    clearToken?: boolean;
+  };
 
+  // A blank token keeps the saved one (the page never receives it); clearToken removes it.
+  const [saved] = await sql`SELECT value FROM global_settings WHERE key = ${SETTINGS_KEY}`;
   const value = {
     repo: (repo ?? "").trim(),
-    token: (token ?? "").trim(),
+    token: nextSecret(saved?.value?.token, token, clearToken === true),
     branch: (branch ?? "main").trim() || "main",
   };
 

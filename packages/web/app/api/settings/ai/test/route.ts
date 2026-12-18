@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
+import { getAIConfig } from "@/lib/ai-config";
 import { DEFAULT_CLAUDE_MODEL } from "@/lib/claude-models";
 
 export async function POST(req: Request) {
@@ -22,11 +23,14 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { apiKey } = body;
+    // A key typed into the form, or else the one in use (saved, or from the
+    // server's environment): the settings page no longer receives the saved key.
+    const typed = typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
+    const apiKey = typed || (await getAIConfig()).apiKey;
 
     if (!apiKey) {
       return NextResponse.json(
-        { success: false, error: "API key is required" },
+        { success: false, error: "No API key is saved or set on the server. Enter one to test it." },
         { status: 400 }
       );
     }
