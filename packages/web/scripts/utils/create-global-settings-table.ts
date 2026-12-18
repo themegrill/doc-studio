@@ -35,7 +35,7 @@ async function createGlobalSettingsTable() {
           'ai.config',
           ${JSON.stringify({
             apiKey: "",
-            defaultModel: "claude-sonnet-4-5",
+            defaultModel: "claude-sonnet-5-5",
             temperature: 0.7,
             maxTokens: 4096,
           })}::jsonb,

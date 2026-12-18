@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db/postgres";
 import { parseBetterDocsCSV, getDocumentStats, ParsedDocument, ParseResult } from "@/lib/migration/csv-parser";
 import { convertHTMLToBlockNote } from "@/lib/migration/html-to-blocknote";
 import { getAIConfig } from "@/lib/ai-config";
+import { currentClaudeModel } from "@/lib/claude-models";
 import { invalidateKbCache } from "@/lib/kb-cache";
 import Anthropic from "@anthropic-ai/sdk";
 import type { JSONValue } from "postgres";
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         projectSlug,
         file.name,
         aiConfig.apiKey,
-        aiConfig.defaultModel || "claude-sonnet-4-6",
+        currentClaudeModel(aiConfig.defaultModel),
         sql,
         startIndex,
         batchSize

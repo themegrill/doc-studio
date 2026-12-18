@@ -3,7 +3,7 @@
  * real model and reports what each answer got wrong.
  *
  *   ANTHROPIC_API_KEY=… pnpm --filter web eval:doc-chat [sample-id…]
- *   DOC_CHAT_MODEL=claude-sonnet-4-5 (default) picks the model.
+ *   DOC_CHAT_MODEL=claude-sonnet-5-5 (default) picks the model.
  *
  * It costs real tokens: about one page of output per sample.
  */
@@ -19,7 +19,7 @@ async function main() {
     console.error("Set ANTHROPIC_API_KEY to run the doc chat evals.");
     process.exit(2);
   }
-  const model = process.env.DOC_CHAT_MODEL || "claude-sonnet-4-5";
+  const model = process.env.DOC_CHAT_MODEL || "claude-sonnet-5-5";
   const only = process.argv.slice(2);
   const samples = only.length ? EVAL_SAMPLES.filter((s) => only.includes(s.id)) : EVAL_SAMPLES;
   const streamModel = anthropicDocChatModel({ apiKey, model });

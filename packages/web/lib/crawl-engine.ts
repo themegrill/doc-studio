@@ -1,4 +1,5 @@
 import { getAIConfig } from "@/lib/ai-config";
+import { DEFAULT_CLAUDE_MODEL } from "@/lib/claude-models";
 import Anthropic from "@anthropic-ai/sdk";
 import axios from "axios";
 import type { Cheerio, CheerioAPI } from "cheerio";
@@ -713,7 +714,7 @@ export async function refineBatch(
 ): Promise<RefinedKnowledgeBatch> {
   console.log(`Refining batch ${batchNumber}/${totalBatches}...`);
   const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
+    model: DEFAULT_CLAUDE_MODEL,
     max_tokens: 8000,
     tools: [
       {

@@ -6,6 +6,7 @@
  */
 
 import Anthropic from "@anthropic-ai/sdk";
+import { DEFAULT_CLAUDE_MODEL } from "./claude-models";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -298,7 +299,7 @@ export interface SingleImageFailure {
 export async function extractSingleImage(
   image: ImageBuffer,
   apiKey: string,
-  model = "claude-sonnet-4-6"
+  model = DEFAULT_CLAUDE_MODEL
 ): Promise<SingleImageResult | SingleImageFailure> {
   const client = new Anthropic({ apiKey });
   const result = await analyzeImageBuffer(image, client, model);
@@ -324,7 +325,7 @@ export interface RunExtractionOptions {
 export async function runUiFlowExtraction(
   options: RunExtractionOptions
 ): Promise<UiFlowExtractionResult> {
-  const { images, projectName, apiKey, model = "claude-sonnet-4-6" } = options;
+  const { images, projectName, apiKey, model = DEFAULT_CLAUDE_MODEL } = options;
 
   if (images.length === 0) {
     throw new Error("No images provided for extraction");

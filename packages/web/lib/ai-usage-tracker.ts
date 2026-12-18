@@ -1,19 +1,10 @@
 import { getDb } from "./db/postgres";
+import { estimateClaudeCost } from "./claude-models";
 
 /**
  * AI Usage Tracker
  * Tracks API usage, token consumption, and estimated costs
  */
-
-// Pricing per 1M tokens (as of Feb 2026)
-const MODEL_PRICING = {
-  "claude-opus-4": { input: 15.0, output: 75.0 },
-  "claude-opus-4-6": { input: 15.0, output: 75.0 },
-  "claude-sonnet-4-5": { input: 3.0, output: 15.0 },
-  "claude-sonnet-4": { input: 3.0, output: 15.0 },
-  "claude-haiku-4": { input: 0.25, output: 1.25 },
-  "claude-haiku-4-5": { input: 0.25, output: 1.25 },
-} as const;
 
 export interface UsageLogEntry {
   userId?: string;
@@ -36,14 +27,7 @@ export function calculateCost(
   promptTokens: number,
   completionTokens: number
 ): number {
-  const pricing =
-    MODEL_PRICING[model as keyof typeof MODEL_PRICING] ||
-    MODEL_PRICING["claude-sonnet-4-5"];
-
-  const inputCost = (promptTokens / 1_000_000) * pricing.input;
-  const outputCost = (completionTokens / 1_000_000) * pricing.output;
-
-  return inputCost + outputCost;
+  return estimateClaudeCost(model, promptTokens, completionTokens);
 }
 
 /**

@@ -92,6 +92,9 @@ export async function POST(req: NextRequest) {
     const anthropic = createAnthropic({ apiKey: config.apiKey });
     const { object, usage } = await generateObject({
       model: anthropic(config.defaultModel),
+      // Without a limit the AI SDK falls back to 4,096 tokens for models it
+      // does not know yet, which can cut a long review short.
+      maxOutputTokens: 16_000,
       schema: ReviewSchema,
       system: `${system}\n\n---\n\n${JUDGEMENT_ONLY_INSTRUCTION}${alreadyReportedSection}`,
       prompt: `Review this documentation page against the guidelines above.

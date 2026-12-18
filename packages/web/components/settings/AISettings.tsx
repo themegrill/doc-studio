@@ -33,6 +33,7 @@ import {
   Save,
 } from "lucide-react";
 import { UsageStatistics } from "./UsageStatistics";
+import { CLAUDE_MODEL_OPTIONS, DEFAULT_CLAUDE_MODEL } from "@/lib/claude-models";
 
 interface AISettingsData {
   apiKey: string;
@@ -58,7 +59,7 @@ export function AISettings() {
 
   const [settings, setSettings] = useState<AISettingsData>({
     apiKey: "",
-    defaultModel: "claude-sonnet-4-5",
+    defaultModel: DEFAULT_CLAUDE_MODEL,
     temperature: 0.7,
     maxTokens: 4096,
     enabledFeatures: {
@@ -271,18 +272,11 @@ export function AISettings() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="claude-opus-4">
-                  Claude Opus 4 (Most Capable)
-                </SelectItem>
-                <SelectItem value="claude-sonnet-4-5">
-                  Claude Sonnet 4.5 (Balanced - Recommended)
-                </SelectItem>
-                <SelectItem value="claude-sonnet-4">
-                  Claude Sonnet 4 (Balanced)
-                </SelectItem>
-                <SelectItem value="claude-haiku-4">
-                  Claude Haiku 4 (Fast & Cost-Effective)
-                </SelectItem>
+                {CLAUDE_MODEL_OPTIONS.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <p className="text-xs text-gray-500">

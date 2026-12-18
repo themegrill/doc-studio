@@ -51,21 +51,21 @@ async function createAIUsageTable() {
     const sampleData = [
       {
         feature: "chat",
-        model: "claude-sonnet-4-5",
+        model: "claude-sonnet-5-5",
         promptTokens: 150,
         completionTokens: 320,
         cost: 0.0012,
       },
       {
         feature: "textGeneration",
-        model: "claude-sonnet-4-5",
+        model: "claude-sonnet-5-5",
         promptTokens: 200,
         completionTokens: 450,
         cost: 0.0018,
       },
       {
         feature: "titleGeneration",
-        model: "claude-haiku-4",
+        model: "claude-haiku-5-5",
         promptTokens: 80,
         completionTokens: 20,
         cost: 0.0002,

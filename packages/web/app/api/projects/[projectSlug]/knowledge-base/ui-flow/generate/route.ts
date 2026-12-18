@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
 import { getAIConfig } from "@/lib/ai-config";
+import { currentClaudeModel } from "@/lib/claude-models";
 import { list } from "@vercel/blob";
 import { invalidateKbCache } from "@/lib/kb-cache";
 import {
@@ -171,7 +172,7 @@ export async function GET(
 
   const config = await getAIConfig();
   const apiKey = (config.apiKey || process.env.ANTHROPIC_API_KEY) ?? "";
-  const model = config.defaultModel || "claude-sonnet-4-6";
+  const model = currentClaudeModel(config.defaultModel);
 
   const [next, ...remaining] = meta._pendingBlobs;
 

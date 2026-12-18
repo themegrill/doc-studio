@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
+import { currentClaudeModel } from "@/lib/claude-models";
 import { NextResponse } from "next/server";
 
 export async function GET() {
@@ -33,7 +34,8 @@ export async function GET() {
     // Return settings or defaults
     return NextResponse.json({
       apiKey: config.apiKey || process.env.ANTHROPIC_API_KEY || "",
-      defaultModel: config.defaultModel || "claude-sonnet-4-5",
+      // Shows the replacement if the saved model has been retired.
+      defaultModel: currentClaudeModel(config.defaultModel),
       temperature: config.temperature || 0.7,
       maxTokens: config.maxTokens || 4096,
       enabledFeatures: features || {
@@ -80,7 +82,7 @@ export async function POST(req: Request) {
         'ai.config',
         ${sql.json({
           apiKey,
-          defaultModel,
+          defaultModel: currentClaudeModel(defaultModel),
           temperature,
           maxTokens,
         })},
@@ -92,7 +94,7 @@ export async function POST(req: Request) {
       DO UPDATE SET
         value = ${sql.json({
           apiKey,
-          defaultModel,
+          defaultModel: currentClaudeModel(defaultModel),
           temperature,
           maxTokens,
         })},

@@ -68,17 +68,17 @@ const SAMPLE_USERS = [
 
 // Per-1M-token pricing (USD) for a rough estimated_cost.
 const PRICING: Record<string, { input: number; output: number }> = {
-  "claude-opus-4": { input: 15, output: 75 },
-  "claude-sonnet-4-5": { input: 3, output: 15 },
-  "claude-haiku-4-5": { input: 0.25, output: 1.25 },
+  "claude-opus-5-5": { input: 4, output: 20 },
+  "claude-sonnet-5-5": { input: 2, output: 10 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
 };
 
 const SAMPLE_AI_LOGS = [
-  { feature: "chat", model: "claude-sonnet-4-5", prompt: 820, completion: 1450, ok: true, dur: 2600 },
-  { feature: "title-generation", model: "claude-haiku-4-5", prompt: 240, completion: 60, ok: true, dur: 700 },
-  { feature: "description-generation", model: "claude-haiku-4-5", prompt: 300, completion: 90, ok: true, dur: 820 },
-  { feature: "document-generation", model: "claude-sonnet-4-5", prompt: 1250, completion: 3400, ok: true, dur: 3150 },
-  { feature: "chat", model: "claude-opus-4", prompt: 1100, completion: 2200, ok: false, dur: 1900 },
+  { feature: "chat", model: "claude-sonnet-5-5", prompt: 820, completion: 1450, ok: true, dur: 2600 },
+  { feature: "title-generation", model: "claude-haiku-5-5", prompt: 240, completion: 60, ok: true, dur: 700 },
+  { feature: "description-generation", model: "claude-haiku-5-5", prompt: 300, completion: 90, ok: true, dur: 820 },
+  { feature: "document-generation", model: "claude-sonnet-5-5", prompt: 1250, completion: 3400, ok: true, dur: 3150 },
+  { feature: "chat", model: "claude-opus-5-5", prompt: 1100, completion: 2200, ok: false, dur: 1900 },
 ];
 
 const para = (text: string) => [
@@ -280,7 +280,7 @@ export async function POST(
     await sql`DELETE FROM ai_usage_logs WHERE project_id = ${projectId} AND metadata->>'_sample' = 'true'`;
     for (const log of SAMPLE_AI_LOGS) {
       const total = log.prompt + log.completion;
-      const price = PRICING[log.model] ?? { input: 3, output: 15 };
+      const price = PRICING[log.model] ?? { input: 2, output: 10 };
       const cost = (log.prompt / 1e6) * price.input + (log.completion / 1e6) * price.output;
       await sql`
         INSERT INTO ai_usage_logs (user_id, feature, model, prompt_tokens, completion_tokens, total_tokens, estimated_cost, duration_ms, success, error_message, project_id, metadata)

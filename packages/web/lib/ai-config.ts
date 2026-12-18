@@ -4,6 +4,7 @@
  */
 
 import { Settings } from "./settings";
+import { currentClaudeModel } from "./claude-models";
 
 /**
  * Every switchable AI feature. Adding one here means also adding it to the
@@ -58,7 +59,7 @@ export async function isFeatureEnabled(feature: AIFeature): Promise<boolean> {
  */
 export async function getModelToUse(): Promise<string> {
   const config = await getAIConfig();
-  return config.defaultModel || "claude-sonnet-4-5";
+  return currentClaudeModel(config.defaultModel);
 }
 
 /**

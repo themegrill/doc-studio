@@ -1,4 +1,5 @@
 import { getDb } from "./db/postgres";
+import { currentClaudeModel, DEFAULT_CLAUDE_MODEL } from "./claude-models";
 
 /**
  * Settings utility for managing global application settings
@@ -148,10 +149,14 @@ export async function getAIConfig(): Promise<
 > {
   const config = await getSetting<AIConfig>("ai.config", {
     apiKey: "",
-    defaultModel: "claude-sonnet-4-5",
+    defaultModel: DEFAULT_CLAUDE_MODEL,
     temperature: 0.7,
     maxTokens: 4096,
   });
+
+  // A saved model that Anthropic has since retired would make every AI call
+  // fail, so use its replacement instead.
+  config.defaultModel = currentClaudeModel(config.defaultModel);
 
   if (!config.apiKey && process.env.ANTHROPIC_API_KEY) {
     config.apiKey = process.env.ANTHROPIC_API_KEY;

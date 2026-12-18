@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
+import { DEFAULT_CLAUDE_MODEL } from "@/lib/claude-models";
 
 export async function POST(req: Request) {
   try {
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
-          model: "claude-sonnet-4-5",
+          model: DEFAULT_CLAUDE_MODEL,
           max_tokens: 10,
           messages: [
             {
