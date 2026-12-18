@@ -103,7 +103,7 @@ Each edit applies to the page as left by the edits before it, and a ref keeps po
 function howToAnswer(canEdit: boolean): string {
   return `## HOW TO ANSWER
 
-Always answer by calling ${TOOL_NAME}. Write its fields in this order:
+Always answer by calling ${TOOL_NAME}, even when you only answer a question or make no edits; never answer in plain text. Write its fields in this order:
 1. plan: one short line per edit you are about to make, the same text as each edit's description. Empty when you make no edits.
 2. edits: your changes, in order. Each one is applied as soon as you finish writing it.
 3. reply: your chat message.

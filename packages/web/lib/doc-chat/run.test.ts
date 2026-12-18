@@ -28,6 +28,10 @@ interface Script {
   fail?: Error;
   /** Send nothing and wait to be aborted. */
   hang?: boolean;
+  /** Plain text sent outside the tool. */
+  plain?: string;
+  /** Think this many times, 300ms apart, before answering. */
+  think?: number;
 }
 
 /** A model that streams prepared answers in small pieces, one per call. */
@@ -39,6 +43,11 @@ function scripted(scripts: Script[]) {
     if (!s) throw new Error("no script left");
     if (s.hang)
       await new Promise((_, reject) => input.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true }));
+    for (let i = 0; i < (s.think ?? 0); i++) {
+      await new Promise((r) => setTimeout(r, 300));
+      yield { type: "thinking" };
+    }
+    if (s.plain) yield { type: "text", text: s.plain };
     for (let i = 0; i < s.text.length; i += 9) yield { type: "delta", text: s.text.slice(i, i + 9) };
     if (s.fail) throw s.fail;
     yield { type: "end", finishReason: s.finishReason ?? "tool-calls", inputTokens: 10, outputTokens: 5 };
@@ -105,6 +114,41 @@ describe("runDocChat", () => {
     assert.match(String(retry.content), /can't be used/);
     assert.equal(r.last?.type, "done");
     assert.equal(r.log.attempts, 2);
+  });
+
+  it("asks for the tool once when a model answers in plain text, then uses the tool answer", async () => {
+    const r = await run([{ text: "", plain: "Here is the new section: ..." }, { text: answer([rewrite]) }]);
+    assert.equal(r.calls.length, 2);
+    assert.match(String(r.calls[1].messages.at(-1)?.content), /not in plain text/);
+    assert.ok(r.last?.type === "done" && r.last.changes.length === 1);
+  });
+
+  it("uses a second plain-text answer as the reply, with no edits", async () => {
+    const r = await run([{ text: "", plain: "First." }, { text: "", plain: " It covers installation. " }]);
+    assert.equal(r.calls.length, 2);
+    assert.ok(r.last?.type === "done");
+    if (r.last?.type !== "done") return;
+    assert.equal(r.last.reply, "It covers installation.");
+    assert.deepEqual(r.last.changes, []);
+    assert.equal(r.log.outcome, "ok");
+  });
+
+  it("ignores plain text written alongside a tool answer", async () => {
+    const r = await run([{ text: answer([rewrite]), plain: "Sure, updating the page." }]);
+    assert.equal(r.calls.length, 1);
+    assert.ok(r.last?.type === "done" && r.last.reply === "Rewrote it.");
+  });
+
+  it("doesn't time out while the model is thinking", async () => {
+    const r = await run([{ text: answer([rewrite]), think: 5 }]);
+    assert.equal(r.last?.type, "done", "1.5s of thinking with a 1s idle limit");
+  });
+
+  it("says when the chosen model can't be used, and when the key is refused", async () => {
+    const model = await run([{ text: "", fail: new Error('tool_choice: type "tool" and "any" are not supported for this model.') }]);
+    assert.ok(model.last?.type === "error" && /model chosen in AI settings/.test(model.last.message), JSON.stringify(model.last));
+    const key = await run([{ text: "", fail: new Error("invalid x-api-key") }]);
+    assert.ok(key.last?.type === "error" && /API key/.test(key.last.message));
   });
 
   it("keeps what was built when the answer is cut off, and offers to continue", async () => {

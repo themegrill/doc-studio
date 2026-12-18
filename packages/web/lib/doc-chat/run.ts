@@ -14,7 +14,12 @@ import { ToolOutputStream, type ToolStreamItem } from "./tool-stream";
 
 /** What the model adapter streams: pieces of the tool call's arguments, then one `end`. */
 export type ModelPart =
+  /** The edit_document tool's JSON arguments, a piece at a time. */
   | { type: "delta"; text: string }
+  /** Plain text written outside the tool (models that can't be forced to use it). */
+  | { type: "text"; text: string }
+  /** The model is thinking: nothing to show, but it isn't idle. */
+  | { type: "thinking" }
   | {
       type: "end";
       /** "length" = the answer was cut off at the output limit. */
@@ -142,6 +147,7 @@ export async function runDocChat(
         record.attempts = attempt;
         idle = new AbortController();
         const reader = new ToolOutputStream();
+        let plainText = "";
         let truncated = false;
         let timer = setTimeout(() => idle?.abort(new IdleTimeout()), idleMs);
         try {
@@ -159,7 +165,9 @@ export async function runDocChat(
                 if (item.kind === "reply") streamedReply = item.text;
                 await build.take(item);
               }
-            } else {
+            } else if (part.type === "text") {
+              plainText += part.text;
+            } else if (part.type === "end") {
               truncated = part.finishReason === "length";
               record.inputTokens += part.inputTokens ?? 0;
               record.outputTokens += part.outputTokens ?? 0;
@@ -168,6 +176,26 @@ export async function runDocChat(
           }
         } finally {
           clearTimeout(timer);
+        }
+
+        // A model that can't be forced to call the tool sometimes answers in
+        // plain text. Ask once more for the tool; after that, the text is the reply.
+        if (!reader.raw.trim() && plainText.trim()) {
+          record.output = plainText.slice(0, 20_000);
+          record.truncated = truncated;
+          if (attempt < MAX_ATTEMPTS) {
+            messages.push(
+              { role: "assistant", content: plainText.slice(0, 20_000) },
+              {
+                role: "user",
+                content: `Answer by calling ${TOOL_NAME}, not in plain text: make any changes to the page with edits, and put your message in reply.`,
+              },
+            );
+            build.nextAttempt();
+            continue;
+          }
+          output = plainTextAnswer(plainText);
+          break;
         }
 
         const whole = parseWhole(reader.raw);
@@ -266,6 +294,11 @@ export async function runDocChat(
   }
 }
 
+/** A plain-text answer as a reply with no edits. */
+function plainTextAnswer(text: string): DocChatToolOutput {
+  return { plan: [], edits: [], reply: text.trim().slice(0, DOC_CHAT_LIMITS.replyMax), suggestions: [] };
+}
+
 function parseWhole(raw: string): unknown {
   try {
     return JSON.parse(raw);
@@ -278,7 +311,9 @@ function parseWhole(raw: string): unknown {
 function providerMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (/rate.?limit|429|overloaded|529/i.test(msg)) return "the AI provider is busy or rate-limited. Try again in a minute.";
-  if (/api.?key|401|403|authentication|permission/i.test(msg))
+  if (/not supported for this model|not_found|model:/i.test(msg))
+    return "the model chosen in AI settings can't be used for this. Choose another model there.";
+  if (/x-api-key|api.?key|\b401\b|\b403\b|authentication|permission/i.test(msg))
     return "the AI provider refused the request. Check the API key in AI settings.";
   if (/credit|billing|quota/i.test(msg)) return "the AI account is out of credit or over its quota.";
   return "the AI provider is unavailable right now. Try again in a minute.";

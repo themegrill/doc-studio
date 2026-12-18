@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	acceptsForcedToolChoice,
 	CLAUDE_MODEL_OPTIONS,
 	currentClaudeModel,
 	DEFAULT_CLAUDE_MODEL,
@@ -47,6 +48,13 @@ test("active models and blanks", () => {
 test("every option on the settings page is a current model", () => {
 	for (const { id } of CLAUDE_MODEL_OPTIONS) assert.equal(currentClaudeModel(id), id);
 	assert.ok(CLAUDE_MODEL_OPTIONS.some((o) => o.id === DEFAULT_CLAUDE_MODEL));
+});
+
+test("only models known to accept it get a forced tool choice", () => {
+	for (const id of ["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2", "claude-mythos-5-1", "claude-some-future-model"])
+		assert.equal(acceptsForcedToolChoice(id), false, id);
+	for (const id of ["claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-sonnet-5", "claude-opus-5", "claude-opus-4-8"])
+		assert.equal(acceptsForcedToolChoice(id), true, id);
 });
 
 test("cost estimates use current prices, including Haiku 5.5's long-prompt tier", () => {

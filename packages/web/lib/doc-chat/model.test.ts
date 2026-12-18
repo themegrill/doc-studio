@@ -62,6 +62,39 @@ describe("docChatModel", () => {
     assert.deepEqual(user?.content[0].providerOptions, { anthropic: { cacheControl: { type: "ephemeral" } } });
   });
 
+  it("leaves the tool choice to the model when told not to force it, and passes text and thinking through", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const model = new MockLanguageModelV3({
+      doStream: async (options) => {
+        calls.push(options as unknown as Record<string, unknown>);
+        const chunks: StreamPart[] = [
+          { type: "stream-start", warnings: [] },
+          { type: "reasoning-start", id: "r1" },
+          { type: "reasoning-delta", id: "r1", delta: "Thinking it over" },
+          { type: "reasoning-end", id: "r1" },
+          { type: "text-start", id: "x1" },
+          { type: "text-delta", id: "x1", delta: "It covers installation." },
+          { type: "text-end", id: "x1" },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: "end_turn" },
+            usage: {
+              inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 5, text: 5, reasoning: 0 },
+            },
+          },
+        ];
+        return { stream: simulateReadableStream({ chunks: chunks as never[] }) };
+      },
+    });
+    const parts = await collect(
+      docChatModel({ model, forceTool: false })({ system: "S", messages: [{ role: "user", content: "Q" }], signal: new AbortController().signal }),
+    );
+    assert.deepEqual(parts.slice(0, 2), [{ type: "thinking" }, { type: "text", text: "It covers installation." }]);
+    assert.equal(parts.at(-1)?.type, "end");
+    assert.deepEqual((calls[0] as { toolChoice: unknown }).toolChoice, { type: "auto" });
+  });
+
   it("reports a cut-off answer through the finish reason, without throwing on its broken JSON", async () => {
     const { model } = mock(['{"edits":[{"op":"ins'], "length");
     const parts = await collect(docChatModel({ model })({ system: "S", messages: [{ role: "user", content: "Q" }], signal: new AbortController().signal }));

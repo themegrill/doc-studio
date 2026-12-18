@@ -3,6 +3,7 @@ import { jsonSchema, streamText, tool, type LanguageModel, type ModelMessage } f
 import { DOC_CHAT_LIMITS, TOOL_NAME, docChatToolJsonSchema } from "./contract";
 import type { ChatMessage } from "./prompt";
 import type { ModelInput, ModelPart } from "./run";
+import { acceptsForcedToolChoice } from "../claude-models";
 
 /** The doc chat on Anthropic, with the project's configured key and model. */
 export function anthropicDocChatModel(opts: {
@@ -11,18 +12,28 @@ export function anthropicDocChatModel(opts: {
   maxOutputTokens?: number;
 }): (input: ModelInput) => AsyncIterable<ModelPart> {
   const anthropic = createAnthropic({ apiKey: opts.apiKey });
-  return docChatModel({ ...opts, model: anthropic(opts.model) });
+  return docChatModel({
+    ...opts,
+    model: anthropic(opts.model),
+    forceTool: acceptsForcedToolChoice(opts.model),
+  });
 }
 
 /**
  * The doc chat's model call through the AI SDK, with edit_document as a real
- * tool and tool_choice forcing it, so every answer is the tool's JSON
- * arguments (streamed as tool-input deltas), never prose with markers in it.
- * The cut-off signal comes from the finish reason ("length").
+ * tool, so the answer is the tool's JSON arguments (streamed as tool-input
+ * deltas), never prose with markers in it. tool_choice forces the tool where
+ * the model allows it; Claude Opus 5.5 and Sonnet 5.5 reject a forced choice,
+ * so they get "auto" and the prompt asks for the tool. Plain text they write
+ * instead comes through as text parts, and thinking as thinking parts (which
+ * keep the idle timer from firing while the model thinks). The cut-off signal
+ * comes from the finish reason ("length").
  */
 export function docChatModel(opts: {
   model: LanguageModel;
   maxOutputTokens?: number;
+  /** Force the tool (the default). Pass false for models that reject a forced choice. */
+  forceTool?: boolean;
 }): (input: ModelInput) => AsyncIterable<ModelPart> {
   const tools = {
     [TOOL_NAME]: tool({
@@ -37,7 +48,7 @@ export function docChatModel(opts: {
       system: input.system,
       messages: toModelMessages(input.messages),
       tools,
-      toolChoice: { type: "tool", toolName: TOOL_NAME },
+      toolChoice: opts.forceTool === false ? "auto" : { type: "tool", toolName: TOOL_NAME },
       maxOutputTokens: opts.maxOutputTokens ?? DOC_CHAT_LIMITS.maxOutputTokens,
       abortSignal: input.signal,
       // Errors arrive as `error` parts below and are thrown from here.
@@ -47,6 +58,12 @@ export function docChatModel(opts: {
       switch (part.type) {
         case "tool-input-delta":
           yield { type: "delta", text: part.delta };
+          break;
+        case "text-delta":
+          yield { type: "text", text: part.text };
+          break;
+        case "reasoning-delta":
+          yield { type: "thinking" };
           break;
         case "finish":
           yield {

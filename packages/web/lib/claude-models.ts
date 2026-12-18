@@ -53,6 +53,19 @@ export function currentClaudeModel(model: string | null | undefined): string {
 	return id;
 }
 
+/**
+ * Models known to accept a forced tool choice (tool_choice "tool" or "any").
+ * Claude Opus 5.5, Sonnet 5.5, Fable 5.1+ and Mythos 5.1+ reject it with a
+ * 400, so any model not listed here gets "auto" instead: when unsure, not
+ * forcing still works, while forcing a model that refuses it fails.
+ */
+const FORCED_TOOL_MODELS =
+	/^claude-(haiku-5-5|haiku-4-5|sonnet-5|sonnet-4-6|opus-5|opus-4-[5-8])(-\d{8})?$/;
+
+export function acceptsForcedToolChoice(model: string): boolean {
+	return FORCED_TOOL_MODELS.test(model.trim());
+}
+
 /** US dollars per million tokens. */
 interface Price {
 	input: number;
