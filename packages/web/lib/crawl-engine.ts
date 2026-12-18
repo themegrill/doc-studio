@@ -2,6 +2,7 @@ import { getAIConfig } from "@/lib/ai-config";
 import { acceptsForcedToolChoice, DEFAULT_CLAUDE_MODEL, outputLimit } from "@/lib/claude-models";
 import Anthropic from "@anthropic-ai/sdk";
 import axios from "axios";
+import { isLiteralPrivateHost, publicOnlyRequestOptions } from "./public-url-guard";
 import type { Cheerio, CheerioAPI } from "cheerio";
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler";
@@ -15,6 +16,7 @@ const anthropic = new Anthropic({
 });
 
 export const MAX_PAGES = 200;
+const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 export const CRAWL_BATCH_SIZE = 5;
 export const PAGE_BATCH_SIZE = 3;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -644,10 +646,17 @@ export async function crawlPageBatch(
     urls.map((url) =>
       limit(async () => {
         if (visitedSet.has(url) || shouldSkipUrl(url)) return;
+        // Queued before the guard existed, or a literal IP: never request a private address.
+        if (isLiteralPrivateHost(url)) return;
         try {
           const response = await axios.get<string>(url, {
+            // Every connection and redirect must go to a public address
+            // (DNS-rebinding safe); see public-url-guard.ts.
+            ...publicOnlyRequestOptions(),
             timeout: REQUEST_TIMEOUT_MS,
             maxRedirects: 5,
+            // A docs page is never this big; stops one URL from filling memory.
+            maxContentLength: MAX_PAGE_BYTES,
             headers: {
               "User-Agent": "Mozilla/5.0 (compatible; KB-Crawler/3.0)",
             },

@@ -1,14 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/postgres";
 import { normalizeUrl } from "@/lib/crawl-engine";
+import { auth } from "@/lib/auth";
+import { getProjectBySlug } from "@/lib/project-helpers";
+import { assertPublicHttpUrl, BlockedUrlError } from "@/lib/public-url-guard";
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ projectSlug: string }> }
 ) {
-  const { projectSlug } = await params;
+  // Starting a crawl fetches pages from the server and replaces the project's
+  // website knowledge base, which every AI prompt for the project reads:
+  // system admins only, as for every other knowledge-base change.
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const sql = getDb();
+  const [userData] = await sql<{ role: string }[]>`SELECT role FROM users WHERE id = ${session.user.id}`;
+  if (!userData || !["admin", "super_admin"].includes(userData.role)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
-  const body = await request.json();
+  const { projectSlug } = await params;
+  if (!(await getProjectBySlug(projectSlug))) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  }
+
+  const body = await request.json().catch(() => ({}));
   const { websiteUrl } = body;
 
   if (!websiteUrl) {
@@ -20,7 +39,15 @@ export async function POST(
     return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
   }
 
-  const sql = getDb();
+  // Public http(s) sites only: never internal services or the cloud metadata address.
+  try {
+    await assertPublicHttpUrl(normalized);
+  } catch (error) {
+    if (error instanceof BlockedUrlError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    throw error;
+  }
 
   await sql`
     INSERT INTO crawl_sessions (

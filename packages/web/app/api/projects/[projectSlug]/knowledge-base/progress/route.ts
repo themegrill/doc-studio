@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/postgres";
+import { auth } from "@/lib/auth";
+import { getProjectForUser } from "@/lib/project-helpers";
 import { invalidateKbCache } from "@/lib/kb-cache";
 import {
   crawlPageBatch,
@@ -64,7 +66,16 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ projectSlug: string }> }
 ) {
+  // Polling a crawl (which also advances it) is part of the project's settings, where the knowledge base is
+  // managed: project owners and admins, and system admins.
+  const authSession = await auth();
+  if (!authSession?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { projectSlug } = await params;
+  if (!(await getProjectForUser(authSession.user.id, projectSlug, "admin"))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const sql = getDb();
 
   // Fetch metadata only (no large JSONB columns)
