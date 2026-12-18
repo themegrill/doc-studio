@@ -55,8 +55,11 @@ export default function ChatMessage({ message, onSuggestion, onUndo, confirmUndo
   if (message.role === "user")
     return (
       <div className="flex justify-end">
+        {/* Message text is a div, not a p: globals.css colours every p
+            (unlayered, so it beats Tailwind classes), which made this
+            text grey on blue. A div takes the bubble's colour. */}
         <div className="max-w-[85%] rounded-lg px-4 py-2 bg-blue-600 text-white">
-          <p className="text-sm whitespace-pre-wrap break-words">{message.text}</p>
+          <div className="text-sm whitespace-pre-wrap break-words">{message.text}</div>
         </div>
       </div>
     );
@@ -73,10 +76,10 @@ export default function ChatMessage({ message, onSuggestion, onUndo, confirmUndo
           message.error ? "bg-red-50 border border-red-200 text-red-900" : "bg-gray-100 text-gray-900"
         }`}
       >
-        <p className="text-sm whitespace-pre-wrap break-words">
+        <div className="text-sm whitespace-pre-wrap break-words">
           {message.error && <AlertCircle size={14} className="inline mr-1 -mt-0.5 text-red-600" />}
           {message.text}
-        </p>
+        </div>
 
         {message.changes && message.changes.length > 0 && (
           <ul className="text-xs text-gray-700 space-y-0.5">

@@ -122,7 +122,7 @@ export default function ChatPanel({ editor, title, description, projectSlug, pag
             )}
             {reply && (
               <div className="max-w-[90%] rounded-lg px-4 py-2 bg-gray-100 text-gray-900">
-                <p className="text-sm whitespace-pre-wrap break-words">{reply}</p>
+                <div className="text-sm whitespace-pre-wrap break-words">{reply}</div>
               </div>
             )}
           </div>
