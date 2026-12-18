@@ -129,6 +129,21 @@ export async function getProjectByDomain(
 }
 
 /**
+ * The project, if the user has at least `role` on it (system admins always
+ * do). Null when it doesn't exist or the user can't use it: callers answer
+ * both the same way, so a check doesn't reveal which projects exist.
+ */
+export async function getProjectForUser(
+  userId: string,
+  projectSlug: string,
+  role?: "viewer" | "editor" | "admin" | "owner"
+): Promise<Project | null> {
+  const project = await getProjectBySlug(projectSlug);
+  if (!project) return null;
+  return (await checkProjectAccess(userId, project.id, role)) ? project : null;
+}
+
+/**
  * Check if user has access to a project
  * System admins and super_admins automatically have owner-level access to all projects
  */

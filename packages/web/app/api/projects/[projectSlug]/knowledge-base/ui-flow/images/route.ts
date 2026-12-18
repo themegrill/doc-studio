@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { getProjectForUser } from "@/lib/project-helpers";
 import { getDb } from "@/lib/db/postgres";
 import { list, del } from "@vercel/blob";
 
@@ -17,6 +18,10 @@ export async function GET(
   }
 
   const { projectSlug } = await params;
+  // The knowledge base is part of the project's settings: project owners and admins (and system admins) only.
+  if (!(await getProjectForUser(session.user.id, projectSlug, "admin"))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { blobs } = await list({ prefix: `ui-flow-images/${projectSlug}/` });
 
   const images = blobs.map((blob) => ({

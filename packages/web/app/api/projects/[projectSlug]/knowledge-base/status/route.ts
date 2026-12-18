@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db/postgres";
 import { auth } from "@/lib/auth";
+import { getProjectForUser } from "@/lib/project-helpers";
 
 /**
  * GET /api/projects/[projectSlug]/knowledge-base/status
@@ -25,6 +26,10 @@ export async function GET(
   }
 
   const { projectSlug } = await params;
+  // The knowledge base is part of the project's settings: project owners and admins (and system admins) only.
+  if (!(await getProjectForUser(session.user.id, projectSlug, "admin"))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const sql = getDb();
 
   const rows = await sql`
