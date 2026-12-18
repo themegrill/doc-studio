@@ -4,8 +4,8 @@ import { put } from "@vercel/blob";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { checkImage } from "@/lib/editorial/image-check";
-import { readImageInfo } from "@/lib/editorial/image-dimensions";
 import { getGuidelines } from "@/lib/editorial/config";
+import { classifyUpload, safeFolderName, unsafeSvgReason } from "@/lib/upload-rules";
 
 export async function POST(request: NextRequest) {
   console.log("[POST /api/upload] File upload request received");
@@ -18,8 +18,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const username =
-      session.user.email?.split("@")[0] || session.user.id.substring(0, 8);
+    // Used as a folder name: only letters, digits, dots, dashes and underscores.
+    const username = safeFolderName(
+      session.user.email?.split("@")[0] || session.user.id.substring(0, 8),
+    );
 
     console.log("[POST /api/upload] User authenticated:", {
       email: session.user.email,
@@ -41,44 +43,33 @@ export async function POST(request: NextRequest) {
       size: file.size,
     });
 
-    const validImageTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/gif",
-      "image/webp",
-      "image/svg+xml",
-    ];
-    const validVideoTypes = [
-      "video/mp4",
-      "video/webm",
-      "video/ogg",
-      "video/quicktime",
-      "video/x-msvideo",
-    ];
-    // Browsers frequently hand over a dragged file with an empty or generic
-    // `type` (e.g. "" or application/octet-stream), which used to fail the MIME
-    // allowlist and produce a confusing rejection for a perfectly good PNG. Sniff
-    // the real format from the header bytes and let that override the MIME.
+    // What the file really is, from its bytes. Browsers often send a dragged
+    // file with an empty or generic type, and a claimed type can't be trusted
+    // anyway: the stored extension and content type come from this, never from
+    // the file's name or the browser.
     const headerBytes = new Uint8Array(
       await file.slice(0, 64 * 1024).arrayBuffer(),
     );
-    const sniffed = readImageInfo(headerBytes);
+    const kind = classifyUpload(file.type, headerBytes);
 
-    const isImage =
-      validImageTypes.includes(file.type) || sniffed.format !== "unknown";
-    const isVideo = !isImage && validVideoTypes.includes(file.type);
-
-    if (!isImage && !isVideo) {
-      console.error("[POST /api/upload] Invalid file type:", {
+    if (!kind.ok) {
+      console.error("[POST /api/upload] Rejected file:", {
         type: file.type || "(none)",
-        sniffed: sniffed.format,
+        reason: kind.error,
       });
-      return NextResponse.json(
-        {
-          error: `Unsupported file type${file.type ? ` "${file.type}"` : ""}. Only images and videos are allowed.`,
-        },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: kind.error }, { status: 400 });
+    }
+
+    const isImage = kind.kind === "image";
+    const isVideo = kind.kind === "video";
+
+    // An SVG is a document that can carry script: only plain drawings are accepted.
+    if (kind.ext === "svg") {
+      const reason = unsafeSvgReason(await file.text());
+      if (reason) {
+        console.error("[POST /api/upload] Rejected SVG:", { name: file.name, reason });
+        return NextResponse.json({ error: reason }, { status: 400 });
+      }
     }
 
     const maxSize = isVideo ? 100 * 1024 * 1024 : 5 * 1024 * 1024;
@@ -125,8 +116,7 @@ export async function POST(request: NextRequest) {
 
     const timestamp = Date.now();
     const randomStr = Math.random().toString(36).substring(2, 15);
-    const ext = file.name.split(".").pop();
-    const filename = `${timestamp}-${randomStr}.${ext}`;
+    const filename = `${timestamp}-${randomStr}.${kind.ext}`;
 
     // Use Vercel Blob in production, local filesystem in development
     if (process.env.BLOB_READ_WRITE_TOKEN) {
@@ -135,7 +125,7 @@ export async function POST(request: NextRequest) {
 
       const blob = await put(pathname, buffer, {
         access: "public",
-        contentType: file.type,
+        contentType: kind.mime,
         token: process.env.BLOB_READ_WRITE_TOKEN,
       });
 
