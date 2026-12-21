@@ -8,6 +8,8 @@ import type { DocContent, Navigation, Organization, Project } from "@/lib/api";
 import { stripTitleHTML } from "@/lib/parse-title-badges";
 import type { BreadcrumbItem } from "@/components/docs/Breadcrumb";
 import { buildDocJsonLd } from "@/lib/json-ld";
+import { getRelatedDocs } from "@/lib/related-docs";
+import RelatedDocs from "@/components/docs/RelatedDocs";
 import {
   buildCanonicalUrl,
   buildRobotsContent,
@@ -258,6 +260,7 @@ export default async function DocPage({
           projectSlug={PROJECT_SLUG}
           breadcrumbs={buildBreadcrumbs(slug, navigation, doc.title)}
         />
+        <RelatedDocs docs={getRelatedDocs(navigation?.routes, slug)} />
       </>
     );
   }

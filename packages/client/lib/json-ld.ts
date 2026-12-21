@@ -1,6 +1,7 @@
 import type { DocContent, NavRoute, Organization, Project } from "@/lib/api";
 import type { BreadcrumbItem } from "@/components/docs/Breadcrumb";
 import { stripTitleHTML } from "@/lib/parse-title-badges";
+import { buildDocUrl } from "@/lib/seo/doc-metadata";
 
 const SCHEMA_TYPES = ["Article", "TechArticle", "HowTo", "FAQPage"] as const;
 
@@ -45,7 +46,7 @@ export function buildHomeJsonLd({
         "@type": "ListItem",
         position: index + 1,
         name: stripTitleHTML(section.title),
-        url: new URL(`/${slug}`, baseUrl).toString(),
+        url: buildDocUrl(baseUrl, slug),
       };
     })
     .filter(Boolean);
@@ -115,7 +116,7 @@ export function buildDocJsonLd({
   breadcrumbs: BreadcrumbItem[];
 }) {
   const seo = doc.seo || {};
-  const pageUrl = `${baseUrl}/${slug}`;
+  const pageUrl = buildDocUrl(baseUrl, slug);
   const orgId = buildOrganizationId(baseUrl, project, organization);
   const websiteId = `${baseUrl}/#website`;
   const webpageId = `${pageUrl}#webpage`;
@@ -193,7 +194,7 @@ export function buildDocJsonLd({
         position: i + 1,
         name: crumb.title,
         ...(crumb.href
-          ? { item: crumb.href === "/" ? baseUrl : `${baseUrl}${crumb.href}` }
+          ? { item: crumb.href === "/" ? baseUrl : buildDocUrl(baseUrl, crumb.href) }
           : { item: pageUrl }),
       })),
     },

@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import { getDoc, getNavigation } from "@/lib/api";
 import type { NavRoute } from "@/lib/api";
+import { buildDocUrl } from "@/lib/seo/doc-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         doc !== null && doc.published !== false && doc.seo?.sitemap?.include !== false
     )
     .map((doc) => ({
-      url: new URL(`/${doc.slug}`, baseUrl).toString(),
+      // Same trailing-slash form as the canonical, so Google sees the final URL
+      // instead of one that 308-redirects.
+      url: buildDocUrl(baseUrl, doc.slug),
       lastModified: doc.updatedAt ? new Date(doc.updatedAt) : new Date(),
       changeFrequency: doc.seo?.sitemap?.changeFrequency || "weekly",
       priority: doc.seo?.sitemap?.priority ?? (doc.slug.includes("/") ? 0.7 : 0.9),

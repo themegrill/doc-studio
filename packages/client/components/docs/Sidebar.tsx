@@ -47,7 +47,12 @@ export default function Sidebar({ navigation, projectMetadata = {} }: SidebarPro
       </div>
       <nav className="space-y-1 flex-1">
         {navigation?.routes?.map((route) => (
-          <NavItem key={route.path ?? route.title} route={route} pathname={pathname!} depth={0} />
+          <NavItem
+            key={route.path ?? route.title}
+            route={route}
+            pathname={normalizePath(pathname ?? "")}
+            depth={0}
+          />
         ))}
       </nav>
 
@@ -95,6 +100,15 @@ export default function Sidebar({ navigation, projectMetadata = {} }: SidebarPro
   );
 }
 
+/**
+ * The site runs with `trailingSlash: true`, so `usePathname()` returns
+ * "/section/doc/" while nav paths are "/docs/section/doc". Compare without the
+ * trailing slash, otherwise no link ever matches and no section opens.
+ */
+function normalizePath(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+
 /** Returns true if the route or any of its descendants matches the current pathname. */
 function containsActive(route: NavRoute, pathname: string): boolean {
   const link = route.path?.replace(/^\/docs/, "");
@@ -129,6 +143,7 @@ const NavItem = memo(function NavItem({
       <div>
         <button
           onClick={() => setIsOpen((o) => !o)}
+          aria-expanded={isOpen}
           className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors text-left ${
             isActive
               ? "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300"
@@ -142,18 +157,25 @@ const NavItem = memo(function NavItem({
           />
         </button>
 
-        {isOpen && (
-          <div className={`mt-0.5 space-y-0.5 ${depth === 0 ? "ml-3 pl-3 border-l border-gray-200 dark:border-gray-800" : "ml-3"}`}>
-            {route.children?.map((child) => (
-              <NavItem
-                key={child.path ?? child.title}
-                route={child}
-                pathname={pathname}
-                depth={depth + 1}
-              />
-            ))}
-          </div>
-        )}
+        {/*
+          Always render the children and hide collapsed ones with the `hidden`
+          attribute, so every doc link is in the server-rendered HTML that
+          crawlers read. Unmounting them left article pages with almost no
+          internal links.
+        */}
+        <div
+          hidden={!isOpen}
+          className={`mt-0.5 space-y-0.5 ${depth === 0 ? "ml-3 pl-3 border-l border-gray-200 dark:border-gray-800" : "ml-3"}`}
+        >
+          {route.children?.map((child) => (
+            <NavItem
+              key={child.path ?? child.title}
+              route={child}
+              pathname={pathname}
+              depth={depth + 1}
+            />
+          ))}
+        </div>
       </div>
     );
   }
