@@ -2,15 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
 	assertActorScope,
+	deleteRedirectList,
 	DomainError,
+	findRedirectLoop,
 	findSection,
 	insertDocument,
 	normalizeNavigation,
+	prepareRedirects,
+	RedirectValidationError,
 	removeDocument,
 	replaceRedirects,
 	safeSlugSegment,
 	sectionPrefix,
 	sectionStateFingerprint,
+	upsertRedirectList,
 	validateBlocks,
 } from "../src/index.js";
 import type { Block } from "../src/index.js";
@@ -169,4 +174,102 @@ test("BlockNote input enforces count, nesting and serialized-size bounds", () =>
 	for (let i = 0; i < 11; i++)
 		nested = { id: String(i), type: "paragraph", children: [nested] };
 	assert.throws(() => validateBlocks([nested]));
+});
+
+test("prepareRedirects normalizes, dedupes and rejects unsafe paths", () => {
+	assert.deepEqual(
+		prepareRedirects([
+			{ from: " /old?x=1#top ", to: "/new#section" },
+			{ from: "/a", to: "/b" },
+			{ from: "/a/", to: "/c" },
+		]),
+		[
+			{ from: "/old", to: "/new#section" },
+			{ from: "/a/", to: "/c" },
+		],
+	);
+	assert.throws(
+		() => prepareRedirects([{ from: "old", to: "/new" }]),
+		RedirectValidationError,
+	);
+	assert.throws(
+		() => prepareRedirects([{ from: "/old", to: "//evil.example" }]),
+		/single "\/"/,
+	);
+	assert.throws(() => prepareRedirects([{ from: "/old" }]), /"to"/);
+});
+
+test("findRedirectLoop detects self, direct and indirect loops", () => {
+	assert.equal(
+		findRedirectLoop([
+			{ from: "/a", to: "/b" },
+			{ from: "/b", to: "/c" },
+		]),
+		null,
+	);
+	assert.deepEqual(findRedirectLoop([{ from: "/a", to: "/a/?q#h" }]), [
+		"/a",
+		"/a",
+	]);
+	assert.deepEqual(
+		findRedirectLoop([
+			{ from: "/x", to: "/a" },
+			{ from: "/a", to: "/b" },
+			{ from: "/b", to: "/c" },
+			{ from: "/c/", to: "/a" },
+		]),
+		["/a", "/b", "/c", "/a"],
+	);
+	assert.throws(
+		() =>
+			prepareRedirects([
+				{ from: "/a", to: "/b" },
+				{ from: "/b", to: "/a" },
+			]),
+		(error: unknown) =>
+			error instanceof RedirectValidationError &&
+			/loop: \/a → \/b → \/a/.test(error.message),
+	);
+});
+
+test("upsertRedirectList merges by from and blocks loops against stored data", () => {
+	const stored = [
+		{ from: "/one", to: "/uno" },
+		{ from: "/two", to: "/dos" },
+	];
+	const result = upsertRedirectList(stored, [
+		{ from: "/two/", to: "/zwei" },
+		{ from: "/three", to: "/tres" },
+	]);
+	assert.deepEqual(result.redirects, [
+		{ from: "/one", to: "/uno" },
+		{ from: "/two/", to: "/zwei" },
+		{ from: "/three", to: "/tres" },
+	]);
+	assert.deepEqual(result.added, [{ from: "/three", to: "/tres" }]);
+	assert.deepEqual(result.updated, [{ from: "/two/", to: "/zwei" }]);
+	assert.throws(
+		() => upsertRedirectList(stored, [{ from: "/uno", to: "/one" }]),
+		/loop/,
+	);
+	// A malformed legacy row does not block unrelated changes.
+	assert.equal(
+		upsertRedirectList([{ from: "legacy", to: "/x" }], [
+			{ from: "/y", to: "/z" },
+		]).redirects.length,
+		2,
+	);
+});
+
+test("deleteRedirectList removes matches and reports missing paths", () => {
+	const result = deleteRedirectList(
+		[
+			{ from: "/a", to: "/b" },
+			{ from: "/c", to: "/d" },
+		],
+		["/a/", "/missing"],
+	);
+	assert.deepEqual(result.redirects, [{ from: "/c", to: "/d" }]);
+	assert.deepEqual(result.removed, [{ from: "/a", to: "/b" }]);
+	assert.deepEqual(result.notFound, ["/missing"]);
 });

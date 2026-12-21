@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { getDb } from "@/lib/db/postgres";
 import { NextRequest } from "next/server";
+import { prepareRedirects, RedirectValidationError } from "@doc-studio/core";
 
 export async function GET(
   _request: NextRequest,
@@ -36,31 +37,17 @@ export async function PUT(
     return Response.json({ error: "redirects must be an array" }, { status: 400 });
   }
 
-  // Validate each entry
-  for (let i = 0; i < redirects.length; i++) {
-    const r = redirects[i];
-    if (typeof r?.from !== "string" || !r.from.startsWith("/")) {
-      return Response.json(
-        { error: `Entry ${i + 1}: "from" must be a string starting with "/"` },
-        { status: 400 }
-      );
+  // Validate (site-relative paths), normalize "from" (strip ?query/#hash),
+  // dedupe by "from" (last write wins) and reject redirect loops.
+  let deduped;
+  try {
+    deduped = prepareRedirects(redirects);
+  } catch (error) {
+    if (error instanceof RedirectValidationError) {
+      return Response.json({ error: error.message }, { status: 400 });
     }
-    if (typeof r?.to !== "string" || !r.to.startsWith("/")) {
-      return Response.json(
-        { error: `Entry ${i + 1}: "to" must be a string starting with "/"` },
-        { status: 400 }
-      );
-    }
+    throw error;
   }
-
-  // Normalize "from": strip any #hash or ?query so stored paths are always clean pathnames.
-  // Deduplicate by normalized "from" — last write wins.
-  const seen = new Map<string, string>();
-  for (const r of redirects) {
-    const from = r.from.trim().split("?")[0].split("#")[0];
-    seen.set(from, r.to.trim());
-  }
-  const deduped = Array.from(seen.entries()).map(([from, to]) => ({ from, to }));
 
   const sql = getDb();
 
@@ -89,7 +76,7 @@ export async function PUT(
 
   await sql`
     UPDATE projects
-    SET redirects = ${sql.json(deduped)}, updated_at = NOW()
+    SET redirects = ${sql.json(deduped as never)}, updated_at = NOW()
     WHERE id = ${project.id}
   `;
 

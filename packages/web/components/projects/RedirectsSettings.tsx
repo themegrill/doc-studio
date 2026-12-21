@@ -361,7 +361,11 @@ export function RedirectsSettings({ projectSlug, initialRedirects }: RedirectsSe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ redirects: updated }),
       });
-      if (!res.ok) { setEditErrors({ from: "Failed to save. Please try again." }); return; }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setEditErrors({ from: data.error || "Failed to save. Please try again." });
+        return;
+      }
       setRedirects(updated);
       setEditingFrom(null);
     } catch {
