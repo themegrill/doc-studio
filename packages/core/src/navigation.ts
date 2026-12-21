@@ -151,12 +151,41 @@ const MAX_REDIRECT_PATH = 2_048;
 /** Pathname only: drops ?query and #hash. */
 const stripQueryAndHash = (value: string) => value.split("?")[0].split("#")[0];
 
+const singleDot = new Set([".", "%2e"]);
+const doubleDot = new Set(["..", ".%2e", "%2e.", "%2e%2e"]);
+
 /**
- * Key used to compare paths the way the public site's middleware does:
- * query/hash ignored and "/a" treated the same as "/a/".
+ * Resolve "." and ".." segments (including percent-encoded ones like %2e)
+ * the way browsers and `new URL()` do, so "/b/../a" becomes "/a". Like the
+ * URL parser, "\\" is treated as a path separator. Expects a pathname with
+ * no ?query or #hash.
+ */
+export function resolveDotSegments(pathname: string) {
+	const segments = pathname.replace(/^[/\\]/, "").split(/[/\\]/);
+	const output: string[] = [];
+	segments.forEach((segment, i) => {
+		const last = i === segments.length - 1;
+		const lower = segment.toLowerCase();
+		if (doubleDot.has(lower)) {
+			output.pop();
+			if (last) output.push("");
+		} else if (singleDot.has(lower)) {
+			if (last) output.push("");
+		} else output.push(segment);
+	});
+	return `/${output.join("/")}`;
+}
+
+/** True for "//host…" style targets, which browsers send to another site. */
+const isOffSite = (path: string) => /^[/\\]{2}/.test(path.trim());
+
+/**
+ * Key used to compare paths the way the public site resolves them:
+ * query/hash ignored, dot segments resolved, and "/a" treated the same
+ * as "/a/".
  */
 export const redirectKey = (path: string) => {
-	const pathname = stripQueryAndHash(path.trim());
+	const pathname = resolveDotSegments(stripQueryAndHash(path.trim()));
 	return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 };
 
@@ -194,7 +223,11 @@ export function normalizeRedirects(existing: unknown): Redirect[] {
  */
 export function findRedirectLoop(redirects: Redirect[]): string[] | null {
 	const next = new Map<string, string>();
-	for (const r of redirects) next.set(redirectKey(r.from), redirectKey(r.to));
+	for (const r of redirects) {
+		// A "//host" target leaves the site, so it can't be part of a loop.
+		if (isOffSite(r.to)) continue;
+		next.set(redirectKey(r.from), redirectKey(r.to));
+	}
 	const settled = new Set<string>();
 	for (const start of next.keys()) {
 		if (settled.has(start)) continue;
@@ -215,7 +248,7 @@ export function findRedirectLoop(redirects: Redirect[]): string[] | null {
 
 /**
  * Validate and normalize a full redirect list: paths must be site-relative,
- * "from" loses any ?query/#hash, duplicates (by redirectKey) keep the last
+ * "from" loses any ?query/#hash and has dot segments resolved, duplicates (by redirectKey) keep the last
  * entry, and loops are rejected.
  */
 export function prepareRedirects(entries: unknown[]): Redirect[] {
@@ -223,7 +256,11 @@ export function prepareRedirects(entries: unknown[]): Redirect[] {
 	entries.forEach((entry, i) => {
 		const label = `Entry ${i + 1}`;
 		const r = (entry ?? {}) as Record<string, unknown>;
-		const from = stripQueryAndHash(checkPath(r.from, "from", label));
+		// Store "from" the way requests arrive: no ?query/#hash and with dot
+		// segments resolved, otherwise it could never match.
+		const from = resolveDotSegments(
+			stripQueryAndHash(checkPath(r.from, "from", label)),
+		);
 		const to = checkPath(r.to, "to", label);
 		const key = redirectKey(from);
 		byKey.delete(key); // keep insertion order of the latest write

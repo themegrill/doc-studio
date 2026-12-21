@@ -148,3 +148,19 @@ test("renaming keeps manual redirects and repoints them at the new URL", async (
 		{ from: "/guide/page", to: "/guide/renamed" },
 	]);
 });
+
+test("dot-segment loops are rejected and from is stored resolved", async () => {
+	const f = await fixture();
+	await rejectsCode(
+		service.upsertRedirects(f.admin, f.projectSlug, [
+			{ from: "/a", to: "/b/%2e%2e/a" },
+		]),
+		"INVALID_INPUT",
+	);
+	const result = await service.upsertRedirects(f.admin, f.projectSlug, [
+		{ from: "/x/../moved", to: "//cdn.example/file" },
+	]);
+	assert.deepEqual(result.added, [
+		{ from: "/moved", to: "//cdn.example/file" },
+	]);
+});

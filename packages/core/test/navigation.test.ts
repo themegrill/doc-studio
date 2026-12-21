@@ -12,6 +12,7 @@ import {
 	RedirectValidationError,
 	removeDocument,
 	replaceRedirects,
+	resolveDotSegments,
 	safeSlugSegment,
 	sectionPrefix,
 	sectionStateFingerprint,
@@ -268,4 +269,71 @@ test("deleteRedirectList removes matches and reports missing paths", () => {
 	assert.deepEqual(result.redirects, [{ from: "/c", to: "/d" }]);
 	assert.deepEqual(result.removed, [{ from: "/a", to: "/b" }]);
 	assert.deepEqual(result.notFound, ["/missing"]);
+});
+
+test("resolveDotSegments matches browser URL resolution", () => {
+	for (const [input, expected] of [
+		["/b/../a", "/a"],
+		["/b/%2e%2e/a", "/a"],
+		["/b/.%2E/a", "/a"],
+		["/b/%2E./a", "/a"],
+		["/a/./b", "/a/b"],
+		["/a/%2e/", "/a/"],
+		["/a/.", "/a/"],
+		["/a/..", "/"],
+		["/../../a", "/a"],
+		["/b\\..\\a", "/a"],
+		["/a/.../b", "/a/.../b"],
+		["/plain/path/", "/plain/path/"],
+	]) {
+		assert.equal(resolveDotSegments(input), expected, input);
+		assert.equal(new URL(input, "http://x.invalid").pathname, expected);
+	}
+});
+
+test("loop detection resolves dot segments and ignores off-site targets", () => {
+	for (const to of ["/b/../a", "/b/%2e%2e/a", "/x/./../a/", "/b\\..\\a"])
+		assert.throws(
+			() => prepareRedirects([{ from: "/a", to }]),
+			/loop/,
+			to,
+		);
+	assert.throws(
+		() =>
+			prepareRedirects([
+				{ from: "/a", to: "/c/../b" },
+				{ from: "/b", to: "/a/./" },
+			]),
+		/loop/,
+	);
+	// "//host" leaves the site, so it is never part of a loop.
+	assert.deepEqual(
+		prepareRedirects([
+			{ from: "/a", to: "//a" },
+			{ from: "/b", to: "//b/../b" },
+		]),
+		[
+			{ from: "/a", to: "//a" },
+			{ from: "/b", to: "//b/../b" },
+		],
+	);
+});
+
+test("stored from has dot segments resolved so it can match requests", () => {
+	assert.deepEqual(
+		prepareRedirects([
+			{ from: "/old/../moved?x=1", to: "/new/../kept#h" },
+			{ from: "/x/%2e%2e/moved/", to: "/latest" },
+		]),
+		[{ from: "/moved/", to: "/latest" }],
+	);
+	assert.deepEqual(
+		prepareRedirects([{ from: "/old/../moved", to: "/new/../kept#h" }]),
+		[{ from: "/moved", to: "/new/../kept#h" }],
+	);
+	assert.deepEqual(
+		deleteRedirectList([{ from: "/moved", to: "/x" }], ["/a/../moved"])
+			.removed,
+		[{ from: "/moved", to: "/x" }],
+	);
 });
