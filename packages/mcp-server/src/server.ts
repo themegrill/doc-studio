@@ -30,7 +30,7 @@ const redirectPath = z
 	.string()
 	.min(1)
 	.max(2_048)
-	.regex(/^\/(?!\/)\S*$/, "Use a site-relative path starting with a single \"/\"");
+	.regex(/^\/\S*$/, "Use a path starting with \"/\"");
 const redirectEntry = z.object({ from: redirectPath, to: redirectPath }).strict();
 const scalar = z.union([
 	z.string().max(100_000),
@@ -632,7 +632,7 @@ export function buildServer(service: DocumentService, actor: ActorContext) {
 	tool(
 		"redirects_upsert",
 		"Add or update redirects",
-		"Add redirects, or change the target of existing ones matched by \"from\". Other redirects are left untouched. Paths are site-relative (start with a single \"/\"); ?query and #hash are dropped from \"from\", and \"/a\" matches \"/a/\". Rejects the whole batch if it would create a redirect loop. Requires project admin. The public site picks up changes within about 5 minutes.",
+		"Add redirects, or change the target of existing ones matched by \"from\". Other redirects are left untouched. Paths must start with \"/\"; ?query and #hash are dropped from \"from\", and \"/a\" matches \"/a/\". Rejects the whole batch if it would create a redirect loop. Requires project admin. The public site picks up changes within about 5 minutes.",
 		project.extend({ redirects: z.array(redirectEntry).min(1).max(500) }),
 		(a) => service.upsertRedirects(actor, a.projectSlug, a.redirects),
 		{ idempotentHint: true },

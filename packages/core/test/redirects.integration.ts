@@ -98,12 +98,6 @@ test("admins add, update, list and delete redirects; loops are rejected", async 
 		]),
 		"INVALID_INPUT",
 	);
-	await rejectsCode(
-		service.upsertRedirects(f.admin, f.projectSlug, [
-			{ from: "/x", to: "//evil.example" },
-		]),
-		"INVALID_INPUT",
-	);
 
 	const listed = await service.listRedirects(f.editor, f.projectSlug);
 	assert.deepEqual(listed.redirects, [

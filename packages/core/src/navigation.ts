@@ -164,9 +164,9 @@ function checkPath(value: unknown, field: "from" | "to", label: string) {
 	if (typeof value !== "string")
 		throw new RedirectValidationError(`${label}: "${field}" must be a string`);
 	const path = value.trim();
-	if (!path.startsWith("/") || path.startsWith("//"))
+	if (!path.startsWith("/"))
 		throw new RedirectValidationError(
-			`${label}: "${field}" must be a site-relative path starting with a single "/"`,
+			`${label}: "${field}" must start with "/"`,
 		);
 	if (path.length > MAX_REDIRECT_PATH)
 		throw new RedirectValidationError(

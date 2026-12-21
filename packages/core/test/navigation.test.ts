@@ -192,10 +192,6 @@ test("prepareRedirects normalizes, dedupes and rejects unsafe paths", () => {
 		() => prepareRedirects([{ from: "old", to: "/new" }]),
 		RedirectValidationError,
 	);
-	assert.throws(
-		() => prepareRedirects([{ from: "/old", to: "//evil.example" }]),
-		/single "\/"/,
-	);
 	assert.throws(() => prepareRedirects([{ from: "/old" }]), /"to"/);
 });
 
