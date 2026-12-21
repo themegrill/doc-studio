@@ -26,6 +26,12 @@ const slugSegment = z
 		/^[a-z0-9]+(?:-[a-z0-9]+)*$/,
 		"Use lowercase letters, numbers, and single hyphens only",
 	);
+const redirectPath = z
+	.string()
+	.min(1)
+	.max(2_048)
+	.regex(/^\/\S*$/, "Use a path starting with \"/\"");
+const redirectEntry = z.object({ from: redirectPath, to: redirectPath }).strict();
 const scalar = z.union([
 	z.string().max(100_000),
 	z.number().finite(),
@@ -614,6 +620,30 @@ export function buildServer(service: DocumentService, actor: ActorContext) {
 		project,
 		(a) => service.sitemapPreview(actor, a.projectSlug),
 		{ readOnlyHint: true },
+	);
+	tool(
+		"redirects_list",
+		"List redirects",
+		"List the project's URL redirects (from → to). Includes redirects created automatically by docs_rename and docs_move.",
+		project,
+		(a) => service.listRedirects(actor, a.projectSlug),
+		{ readOnlyHint: true },
+	);
+	tool(
+		"redirects_upsert",
+		"Add or update redirects",
+		"Add redirects, or change the target of existing ones matched by \"from\". Other redirects are left untouched. Paths must start with \"/\"; ?query and #hash are dropped from \"from\", and \"/a\" matches \"/a/\". Rejects the whole batch if it would create a redirect loop. Requires project admin. The public site picks up changes within about 5 minutes.",
+		project.extend({ redirects: z.array(redirectEntry).min(1).max(500) }),
+		(a) => service.upsertRedirects(actor, a.projectSlug, a.redirects),
+		{ idempotentHint: true },
+	);
+	tool(
+		"redirects_delete",
+		"Delete redirects",
+		"Remove redirects by their \"from\" path. Paths not found are reported, not treated as errors. Requires project admin.",
+		project.extend({ from: z.array(redirectPath).min(1).max(500) }),
+		(a) => service.deleteRedirects(actor, a.projectSlug, a.from),
+		{ destructiveHint: true, idempotentHint: true },
 	);
 	return server;
 }

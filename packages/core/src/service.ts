@@ -24,9 +24,12 @@ import postgres from "postgres";
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
 	cleanSlug,
+	deleteRedirectList,
 	findSection,
 	insertDocument,
 	normalizeNavigation,
+	normalizeRedirects,
+	RedirectValidationError,
 	removeDocument,
 	replaceRedirects,
 	routeSlug,
@@ -34,6 +37,7 @@ import {
 	sectionDocumentRefs,
 	sectionPrefix,
 	sectionSlug,
+	upsertRedirectList,
 } from "./navigation.js";
 import {
 	DomainError,
@@ -667,6 +671,13 @@ export class DocumentService {
 		return doc;
 	}
 
+	/** Lock the project row and return its current redirects. */
+	private async lockRedirects(db: Db, projectId: unknown) {
+		const [row] =
+			await db`SELECT redirects FROM projects WHERE id=${projectId} FOR UPDATE`;
+		return row?.redirects;
+	}
+
 	private async lockNavigation(db: Db, projectId: unknown) {
 		let [row] =
 			await db`SELECT id, structure FROM navigation WHERE project_id=${projectId} ORDER BY updated_at DESC LIMIT 1 FOR UPDATE`;
@@ -820,7 +831,7 @@ export class DocumentService {
 				await db`UPDATE navigation SET structure=${db.json(locked.nav as never)}, updated_by=${actor.userId} WHERE id=${locked.id}`;
 			}
 			if (nextSlug !== oldSlug) {
-				const redirects = replaceRedirects(p.redirects, [
+				const redirects = replaceRedirects(await this.lockRedirects(db, p.id), [
 					{ oldSlug, newSlug: nextSlug },
 				]);
 				await db`UPDATE projects SET redirects=${db.json(redirects as never)}, updated_by=${actor.userId} WHERE id=${p.id}`;
@@ -930,7 +941,7 @@ export class DocumentService {
 			);
 			await db`UPDATE documents SET slug=${next}, updated_by=${actor.userId}, updated_at=NOW() WHERE id=${documentId}`;
 			await db`UPDATE navigation SET structure=${db.json(locked.nav as never)}, updated_by=${actor.userId} WHERE id=${locked.id}`;
-			const redirects = replaceRedirects(p.redirects, [
+			const redirects = replaceRedirects(await this.lockRedirects(db, p.id), [
 				{ oldSlug, newSlug: next },
 			]);
 			await db`UPDATE projects SET redirects=${db.json(redirects as never)}, updated_by=${actor.userId} WHERE id=${p.id}`;
@@ -1293,6 +1304,67 @@ export class DocumentService {
 			twitterCard: seo.twitterCard || "summary_large_image",
 		};
 	}
+	async listRedirects(actor: ActorContext, projectSlug: string) {
+		this.scope(actor, "docs:read");
+		const p = await this.project(actor, projectSlug, "viewer");
+		const redirects = normalizeRedirects(p.redirects);
+		return { redirects, count: redirects.length };
+	}
+
+	async upsertRedirects(
+		actor: ActorContext,
+		projectSlug: string,
+		entries: Array<{ from: string; to: string }>,
+	) {
+		this.scope(actor, "docs:write");
+		if (!Array.isArray(entries) || entries.length === 0)
+			throw new DomainError("INVALID_INPUT", "Provide at least one redirect");
+		return this.sql.begin(async (db) => {
+			const p = await this.project(actor, projectSlug, "admin", db);
+			const existing = await this.lockRedirects(db, p.id);
+			let result: ReturnType<typeof upsertRedirectList>;
+			try {
+				result = upsertRedirectList(existing, entries);
+			} catch (error) {
+				if (error instanceof RedirectValidationError)
+					throw new DomainError(
+						"INVALID_INPUT",
+						error.message,
+						error.details,
+					);
+				throw error;
+			}
+			await db`UPDATE projects SET redirects=${db.json(result.redirects as never)}, updated_by=${actor.userId} WHERE id=${p.id}`;
+			return {
+				added: result.added,
+				updated: result.updated,
+				count: result.redirects.length,
+			};
+		});
+	}
+
+	async deleteRedirects(
+		actor: ActorContext,
+		projectSlug: string,
+		froms: string[],
+	) {
+		this.scope(actor, "docs:write");
+		if (!Array.isArray(froms) || froms.length === 0)
+			throw new DomainError("INVALID_INPUT", "Provide at least one path");
+		return this.sql.begin(async (db) => {
+			const p = await this.project(actor, projectSlug, "admin", db);
+			const existing = await this.lockRedirects(db, p.id);
+			const result = deleteRedirectList(existing, froms);
+			if (result.removed.length)
+				await db`UPDATE projects SET redirects=${db.json(result.redirects as never)}, updated_by=${actor.userId} WHERE id=${p.id}`;
+			return {
+				removed: result.removed,
+				notFound: result.notFound,
+				count: result.redirects.length,
+			};
+		});
+	}
+
 	async sitemapPreview(actor: ActorContext, projectSlug: string) {
 		const docs = await this.listDocuments(actor, projectSlug, {
 			published: true,

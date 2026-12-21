@@ -36,9 +36,12 @@ test("advertises the complete narrow tool surface with JSON schemas", async () =
 		"docs_revision_ready",
 		"docs_revision_discard",
 		"docs_revision_publish",
+		"redirects_list",
+		"redirects_upsert",
+		"redirects_delete",
 	])
 		assert.ok(names.includes(required), `missing ${required}`);
-	assert.equal(names.length, 34);
+	assert.equal(names.length, 37);
 	assert.ok(
 		response.tools.every((tool) => tool.inputSchema.type === "object"),
 	);
