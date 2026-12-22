@@ -20,5 +20,15 @@ export async function renderDocToHTML(
 		() => editor.blocksToFullHTML(blocks as any),
 	);
 
-	return html.replace(/href="doc:([^"]+)"/g, 'href="/$1"');
+	return demoteBodyH1(html.replace(/href="doc:([^"]+)"/g, 'href="/$1"'));
+}
+
+/**
+ * The page template already renders the doc title as the page's only <h1>.
+ * A level-1 heading block inside the body (common on section overview docs,
+ * which often repeat the section name) would make a second <h1>, so render
+ * body headings at level 2 or below.
+ */
+export function demoteBodyH1(html: string): string {
+	return html.replace(/<h1(?=[\s>])/g, "<h2").replace(/<\/h1>/g, "</h2>");
 }

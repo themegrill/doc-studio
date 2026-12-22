@@ -29,8 +29,18 @@ export function toAbsoluteUrl(url: string | undefined, baseUrl: string): string 
   return new URL(trimmed.startsWith("/") ? trimmed : `/${trimmed}`, baseUrl).toString();
 }
 
+/**
+ * Absolute URL for a doc slug, with the trailing slash the site serves
+ * (`trailingSlash: true` in next.config). Canonicals, the sitemap and internal
+ * links must all use this form; the slash-less URL only 308-redirects to it.
+ */
+export function buildDocUrl(baseUrl: string, slug: string): string {
+  const clean = slug.replace(/^\/+|\/+$/g, "");
+  return new URL(clean ? `/${clean}/` : "/", baseUrl).toString();
+}
+
 export function buildCanonicalUrl(baseUrl: string, slug: string): string {
-  return new URL(`/${slug}`, baseUrl).toString();
+  return buildDocUrl(baseUrl, slug);
 }
 
 function inferImageType(url: string): string {
@@ -119,4 +129,19 @@ export function applyTitleSuffix(title: string, suffix?: string | null): string 
   return clean.toLowerCase().endsWith(tag.toLowerCase())
     ? clean
     : `${clean}${suffix}`;
+}
+
+/**
+ * Meta description for the docs home page. Uses the project description when
+ * one is set; otherwise builds one from the section names, so the home page
+ * never ships the bare "Documentation" fallback from the root layout.
+ */
+export function buildHomeDescription(projectName: string, sections: NavRoute[]): string {
+  const names = sections.map((s) => stripHtml(s.title)).filter(Boolean);
+  const listed = names.slice(0, 4);
+  const topics =
+    listed.length === 0
+      ? ""
+      : ` Guides for ${listed.join(", ")}${names.length > listed.length ? ", and more" : ""}.`;
+  return `Official ${projectName} documentation: setup, configuration and troubleshooting.${topics}`;
 }

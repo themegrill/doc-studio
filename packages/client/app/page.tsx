@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import type { NavRoute } from "@/lib/api";
 import { parseTitleWithBadges } from "@/lib/parse-title-badges";
 import { Badge } from "@/components/ui/badge-pro";
 import { buildHomeJsonLd } from "@/lib/json-ld";
+import { buildDocUrl, buildHomeDescription, stripHtml } from "@/lib/seo/doc-metadata";
 
 const MAX_DOCS_PREVIEW = 3;
 
@@ -32,6 +34,36 @@ function TitleWithBadges({ title }: { title: string }) {
       ))}
     </>
   );
+}
+
+async function getHomeBaseUrl(): Promise<string> {
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") || requestHeaders.get("host");
+  const protocol =
+    requestHeaders.get("x-forwarded-proto") || (host?.startsWith("localhost") ? "http" : "https");
+  return host ? `${protocol}://${host}` : "http://localhost:3001";
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const [project, navigation, baseUrl] = await Promise.all([
+    getProject(),
+    getNavigation(),
+    getHomeBaseUrl(),
+  ]);
+  if (!project) return {};
+
+  const name = stripHtml(project.name);
+  const title = `${name} Documentation`;
+  const description =
+    stripHtml(project.description) || buildHomeDescription(name, navigation?.routes ?? []);
+  const canonical = buildDocUrl(baseUrl, "");
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { title, description, type: "website", url: canonical, siteName: name },
+  };
 }
 
 export default async function RootPage() {
