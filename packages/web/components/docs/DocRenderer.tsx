@@ -1105,6 +1105,8 @@ export default function DocRenderer({ doc, slug, projectSlug, isSectionOverview 
       AIExtension({
         transport: new DefaultChatTransport({
           api: "/api/ai/chat",
+          // The route checks the writer has editor access to this project.
+          body: { projectSlug },
         }),
       }),
     ],

@@ -1,7 +1,7 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAIAccess } from "@/lib/ai-access";
 import { validateAIFeature, getAIConfig } from "@/lib/ai-config";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 import { buildGuidelinePrompt } from "@/lib/editorial/ai-prompt";
@@ -9,8 +9,9 @@ import { buildGuidelinePrompt } from "@/lib/editorial/ai-prompt";
 export const maxDuration = 30;
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
   const startTime = Date.now();
+  const access = await requireAIAccess(req, "editor");
+  if (!access.ok) return access.response;
 
   try {
     // Validate feature is enabled
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     const config = await getAIConfig();
 
     // Parse request body
-    const body = await req.json();
+    const body = access.body;
     const { content, title, currentDescription, projectSlug } = body;
 
     if (!content || typeof content !== "string") {
@@ -61,7 +62,7 @@ ${
 
     // Log usage for tracking
     await logAIUsage({
-      userId: session?.user?.id,
+      userId: access.userId,
       feature: "descriptionGeneration",
       model: config.defaultModel,
       promptTokens: usage?.inputTokens || 0,
@@ -77,7 +78,7 @@ ${
     // Log failed attempt
     const config = await getAIConfig();
     await logAIUsage({
-      userId: session?.user?.id,
+      userId: access.userId,
       feature: "descriptionGeneration",
       model: config.defaultModel,
       promptTokens: 0,

@@ -5,15 +5,16 @@ import {
   toolDefinitionsToToolSet,
   aiDocumentFormats,
 } from "@blocknote/xl-ai/server";
-import { auth } from "@/lib/auth";
+import { requireAIAccess } from "@/lib/ai-access";
 import { validateAIFeature, getAIConfig } from "@/lib/ai-config";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  const session = await auth();
   const startTime = Date.now();
+  const access = await requireAIAccess(req, "editor");
+  if (!access.ok) return access.response;
 
   try {
     // Validate feature is enabled
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     }
 
     // Parse request body
-    const body = await req.json();
+    const body = access.body;
     const { messages, toolDefinitions } = body;
 
     if (!messages || !Array.isArray(messages)) {
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
 
         try {
           await logAIUsage({
-            userId: session?.user?.id,
+            userId: access.userId,
             feature: "chat",
             model: config.defaultModel,
             promptTokens,
@@ -106,7 +107,7 @@ export async function POST(req: Request) {
     // Log failed attempt
     const config = await getAIConfig();
     await logAIUsage({
-      userId: session?.user?.id,
+      userId: access.userId,
       feature: "chat",
       model: config.defaultModel,
       promptTokens: 0,

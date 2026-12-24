@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { requireAIAccess } from "@/lib/ai-access";
 import { getAIConfig, validateAIFeature } from "@/lib/ai-config";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 import { DocChatRequestSchema, type DocChatErrorCode, type DocChatEvent } from "@/lib/doc-chat/contract";
@@ -9,7 +9,6 @@ import { loadGuidelineMarkdown } from "@/lib/editorial/guideline-doc";
 import { getGuidelines } from "@/lib/editorial/config";
 import { renderGuidelinesPrompt } from "@/lib/editorial/prompt";
 import { getKnowledgeBasePromptAsync } from "@/lib/knowledge-base-loader";
-import { checkProjectAccess, getProjectBySlug } from "@/lib/project-helpers";
 
 export const maxDuration = 300;
 
@@ -41,12 +40,13 @@ function jsonError(status: number, code: DocChatErrorCode, error: string) {
  * keeps proxies from closing the connection while the model thinks.
  */
 export async function POST(req: Request) {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) return jsonError(401, "unauthorized", "Sign in to use the assistant.");
+  // Signed in, with editor access to the project: the assistant reads the
+  // project's knowledge base and edits its pages.
+  const access = await requireAIAccess(req, "editor");
+  if (!access.ok) return access.response;
+  const { userId, project } = access;
 
-  const body = await req.json().catch(() => null);
-  const parsed = DocChatRequestSchema.safeParse(body);
+  const parsed = DocChatRequestSchema.safeParse(access.body);
   if (!parsed.success)
     return jsonError(400, "invalid_request", parsed.error.issues[0]?.message ?? "Invalid request.");
   const request = parsed.data;
@@ -54,12 +54,7 @@ export async function POST(req: Request) {
   const disabled = await validateAIFeature("chat");
   if (disabled) return jsonError(disabled.status === 403 ? 403 : 503, "ai_disabled", disabled.error);
 
-  // The assistant reads the project's knowledge base and edits its pages: editors only.
-  const projectSlug = request.projectSlug ?? null;
-  const project = projectSlug ? await getProjectBySlug(projectSlug) : null;
-  if (projectSlug && !project) return jsonError(403, "forbidden", "This project doesn't exist or you can't use it.");
-  if (project && !(await checkProjectAccess(userId, project.id, "editor")))
-    return jsonError(403, "forbidden", "You need editor access to this project to use the assistant.");
+  const projectSlug = project?.slug ?? null;
 
   if (inFlight.has(userId))
     return jsonError(

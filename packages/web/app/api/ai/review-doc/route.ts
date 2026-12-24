@@ -2,7 +2,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { generateObject } from "ai";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { requireAIAccess } from "@/lib/ai-access";
 import { validateAIFeature, getAIConfig } from "@/lib/ai-config";
 import { logAIUsage } from "@/lib/ai-usage-tracker";
 import { buildGuidelinePrompt } from "@/lib/editorial/ai-prompt";
@@ -45,8 +45,9 @@ const ReviewSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
   const startTime = Date.now();
+  const access = await requireAIAccess(req, "viewer");
+  if (!access.ok) return access.response;
 
   try {
     const validation = await validateAIFeature("editorialReview");
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
     }
 
     const config = await getAIConfig();
-    const body = await req.json();
+    const body = access.body;
     const {
       content,
       title,
@@ -122,7 +123,7 @@ ${content}`,
     }));
 
     await logAIUsage({
-      userId: session?.user?.id,
+      userId: access.userId,
       feature: "editorialReview",
       model: config.defaultModel,
       promptTokens: usage?.inputTokens || 0,
@@ -136,7 +137,7 @@ ${content}`,
     console.error("[review-doc] Error:", error);
     const config = await getAIConfig();
     await logAIUsage({
-      userId: session?.user?.id,
+      userId: access.userId,
       feature: "editorialReview",
       model: config.defaultModel,
       promptTokens: 0,
