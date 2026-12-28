@@ -224,6 +224,7 @@ export default async function DocPage({
                 doc={sectionDoc}
                 slug={slug}
                 projectSlug={PROJECT_SLUG}
+                project={project}
                 breadcrumbs={buildBreadcrumbs(slug, navigation, sectionDoc.title)}
               />
             </>
@@ -258,6 +259,7 @@ export default async function DocPage({
           doc={doc}
           slug={slug}
           projectSlug={PROJECT_SLUG}
+          project={project}
           breadcrumbs={buildBreadcrumbs(slug, navigation, doc.title)}
         />
         <RelatedDocs docs={getRelatedDocs(navigation?.routes, slug)} />
