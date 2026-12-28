@@ -121,6 +121,8 @@ export interface Project {
     editorialGuidelines?: {
       metaTitle?: { suffix?: string };
     };
+    /** Website entered when the project was created. */
+    siteLink?: string;
     [key: string]: unknown;
   };
   metadata?: {

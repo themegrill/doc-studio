@@ -1,3 +1,5 @@
+import { getDomain } from "tldts";
+
 /** Tokens that stop search engines counting a link, or hide where a visit came from. */
 const DROPPED_REL_TOKENS = new Set(["nofollow", "noreferrer"]);
 
@@ -13,14 +15,31 @@ function parseHost(url: string | undefined): string | null {
 }
 
 /**
+ * Domains that count as the project's own site. The docs address is enough for
+ * most projects (docs.example.com -> example.com), so nothing has to be set up.
+ * `siteLinks` covers docs that live on a different domain from the main site.
+ *
+ * Private suffixes are on so that a shared host such as my-docs.vercel.app
+ * resolves to itself, not to every site on vercel.app.
+ */
+export function getOwnHosts(
+	docsHost: string | null | undefined,
+	siteLinks: (string | undefined)[] = [],
+): string[] {
+	const docsDomain = docsHost
+		? getDomain(docsHost, { allowPrivateDomains: true })
+		: null;
+	const hosts = [docsDomain, ...siteLinks.map(parseHost)];
+	return [...new Set(hosts.filter((host): host is string => !!host))];
+}
+
+/**
  * Tiptap's Link mark, which BlockNote uses, puts `nofollow noreferrer` on every
  * link by default. That is right for other sites but not for the project's own
- * pages, so remove both from links to `websiteLink`'s domain and its subdomains,
- * and from links within the docs. All other links are left untouched.
+ * pages, so remove both from links to `ownHosts` and their subdomains, and from
+ * links within the docs. All other links are left untouched.
  */
-export function followOwnSiteLinks(html: string, websiteLink?: string): string {
-	const ownHost = parseHost(websiteLink);
-
+export function followOwnSiteLinks(html: string, ownHosts: string[]): string {
 	return html.replace(/<a\s(?:"[^"]*"|'[^']*'|[^"'>])*>/g, (tag) => {
 		const href = /\shref="([^"]*)"/.exec(tag)?.[1];
 		if (!href) return tag;
@@ -28,9 +47,8 @@ export function followOwnSiteLinks(html: string, websiteLink?: string): string {
 		const isDocsPath = /^(?:#|\/(?!\/))/.test(href);
 		const host = parseHost(href);
 		const isOwnSite =
-			!!ownHost &&
 			!!host &&
-			(host === ownHost || host.endsWith(`.${ownHost}`));
+			ownHosts.some((own) => host === own || host.endsWith(`.${own}`));
 		if (!isDocsPath && !isOwnSite) return tag;
 
 		return tag.replace(/\srel="([^"]*)"/, (_match, rel: string) => {
