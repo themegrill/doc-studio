@@ -2,6 +2,8 @@ import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 import { headers } from "next/headers";
 import { DocContent } from "@/lib/db/ContentManager";
+import { getProject } from "@/lib/api";
+import { followOwnSiteLinks } from "@/lib/own-site-links";
 import { parseTitleWithBadges } from "@/lib/parse-title-badges";
 import { Badge } from "@/components/ui/badge-pro";
 import Breadcrumb, { type BreadcrumbItem } from "@/components/docs/Breadcrumb";
@@ -33,7 +35,11 @@ interface Props {
 
 export default async function DocRenderer({ doc, slug, projectSlug, breadcrumbs }: Props) {
   const { cleanTitle, badges } = parseTitleWithBadges(doc.title);
-  const html = await getDocHTML(doc.blocks, projectSlug);
+  const [renderedHtml, project] = await Promise.all([
+    getDocHTML(doc.blocks, projectSlug),
+    getProject(),
+  ]);
+  const html = followOwnSiteLinks(renderedHtml, project?.metadata?.websiteLink);
 
   return (
     <div className="max-w-[1000px] mx-auto">

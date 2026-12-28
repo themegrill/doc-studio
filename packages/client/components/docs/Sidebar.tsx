@@ -67,7 +67,7 @@ export default function Sidebar({ navigation, projectMetadata = {} }: SidebarPro
               <a
                 href={projectMetadata.changelogLink}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener"
                 className="flex items-center px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 Changelog
@@ -77,7 +77,7 @@ export default function Sidebar({ navigation, projectMetadata = {} }: SidebarPro
               <a
                 href={projectMetadata.websiteLink}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener"
                 className="flex items-center px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 Website
@@ -87,7 +87,7 @@ export default function Sidebar({ navigation, projectMetadata = {} }: SidebarPro
               <a
                 href={projectMetadata.pricingLink}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener"
                 className="flex items-center px-3 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white transition-colors"
               >
                 Pricing

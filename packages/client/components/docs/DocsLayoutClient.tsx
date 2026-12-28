@@ -75,7 +75,7 @@ export default function DocsLayoutClient({
                   <a
                     href={projectMetadata.changelogLink}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="noopener"
                     className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                   >
                     Changelog
@@ -85,7 +85,7 @@ export default function DocsLayoutClient({
                   <a
                     href={projectMetadata.websiteLink}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="noopener"
                     className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                   >
                     Website
@@ -95,7 +95,7 @@ export default function DocsLayoutClient({
                   <a
                     href={projectMetadata.pricingLink}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="noopener"
                     className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                   >
                     Pricing
