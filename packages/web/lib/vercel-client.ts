@@ -158,6 +158,19 @@ export async function getVercelProjectDetails(projectId: string): Promise<{
   };
 }
 
+/** Newest production deployment of a Vercel project, or undefined if it has none. */
+export async function listLatestProductionDeployment(projectId: string) {
+  const teamQuery = VERCEL_TEAM_ID ? `&teamId=${VERCEL_TEAM_ID}` : "";
+  const res = await fetch(
+    `https://api.vercel.com/v6/deployments?projectId=${projectId}&target=production&limit=1${teamQuery}`,
+    { headers: vercelHeaders(), cache: "no-store" }
+  );
+  if (!res.ok) throw new Error("Failed to list Vercel deployments");
+
+  const data = await res.json();
+  return data.deployments?.[0];
+}
+
 async function createVercelClientProject(name: string): Promise<string> {
   if (!VERCEL_API_TOKEN) {
     throw new Error("VERCEL_API_TOKEN is not configured");

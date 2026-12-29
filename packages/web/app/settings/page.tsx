@@ -1,5 +1,6 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AISettings } from "@/components/settings/AISettings";
+import { DocsSitesSettings } from "@/components/settings/DocsSitesSettings";
 import { GitHubSettings } from "@/components/settings/GitHubSettings";
 import { EditorialGuidelinesSettings } from "@/components/settings/EditorialGuidelinesSettings";
 import { OrganizationSettings } from "@/components/settings/OrganizationSettings";
@@ -39,6 +40,11 @@ export default async function SettingsPage() {
           <div id="organization">
             <h2 className="text-2xl font-semibold mb-4">Organization</h2>
             <OrganizationSettings />
+          </div>
+
+          <div id="docs-sites">
+            <h2 className="text-2xl font-semibold mb-4">Docs Sites</h2>
+            <DocsSitesSettings />
           </div>
 
           <div>

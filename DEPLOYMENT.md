@@ -137,6 +137,8 @@ KNOWLEDGE_BASE_BRANCH=main
 
 Doc Studio can automatically create and deploy per-project documentation sites on Vercel. This section covers the variables required for that feature.
 
+Merging to `main` redeploys this admin app only. After merging a change to the docs sites (`packages/client`), go to **Settings → Docs Sites** and click **Deploy all**.
+
 ### `VERCEL_API_TOKEN`
 
 **Required for client deployments.** A Vercel API token scoped to the account or team where client documentation projects will be created.
